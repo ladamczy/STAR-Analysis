@@ -28,10 +28,10 @@ int main(int argc, char** argv)
 
     vector<CutConfig> configs;
     if (runAllSystematics) {
-        configs = CreateSystematicConfigs();
-        cout << "ℹ️ Running " << configs.size() << " systematic variations" << endl;
+        // configs = CreateLambdaSystematicConfigs();
+        // cout << "ℹ️ Running " << configs.size() << " systematic variations" << endl;
     } else {
-        configs.push_back(CutConfig("nominal"));
+        configs.push_back(LambdaCutConfig("nominal"));
         cout << "ℹ️ Running NOMINAL only" << endl;
     }
 
@@ -79,15 +79,15 @@ int main(int argc, char** argv)
     //      {2,3,4,5} = all combinations
     // The analysis loops over all selected multiplicities simultaneously.
     // =========================================================
-    const vector<int> N_TOF_SELECTED = {2,3,4,5};   // <-- change here
-
+    //const vector<int> N_TOF_SELECTED = {2,3,4,5};   // <-- change here
+    const vector<int> N_TOF_SELECTED = {3,4};
     TFile *outfile = TFile::Open(argv[2], "recreate");
 
     // Define the 22 edges for 21 bins
     double edges[22];
-    edges[0] = 0.995; // Kinematic threshold
+    edges[0] = 2.2; // Kinematic threshold: 2 m_Lambda = 2.231 GeV
     for (int i = 1; i < 22; ++i) {
-        edges[i] = 1.0 + (i - 1) * 0.1; 
+        edges[i] = edges[0] + (i) * 0.1; 
     }
 
     // =========================================================
@@ -130,11 +130,11 @@ int main(int argc, char** argv)
         vector<TH2D*> HistInvMassPiPi2D;
         vector<TH2D*> HistArmenterosBefore;
         vector<TH2D*> HistArmenterosCore;
-        vector<TH2D*> HistArmenterosFringe;
-        vector<TH1D*> HistMassMixed;
-        vector<TH2D*> HistArmenterosMixed;
+         vector<TH2D*> HistArmenterosFringe;
+        // vector<TH1D*> HistMassMixed;
+        //vector<TH2D*> HistArmenterosMixed;
         vector<TH1D*> HistMassRaw;
-        vector<TH1D*> HistMassLS;
+        // vector<TH1D*> HistMassLS;
 
         for (int i = 2; i < 6; i++) {
             HistPtMissBefore.push_back(          new TH1D(MakeHistName(Form("histPtMissBefore%d",i),sf).c_str(),"",20,0,1));
@@ -154,14 +154,14 @@ int main(int argc, char** argv)
             HistZDiffBefore.push_back(           new TH1D(MakeHistName(Form("histZDiffBefore%d",i),sf).c_str(),"",101,-200,200));
             HistZMeanBefore.push_back(           new TH1D(MakeHistName(Form("histZMeanBefore%d",i),sf).c_str(),"",51,-200,200));
             HistCosThetaStarBefore.push_back(    new TH1D(MakeHistName(Form("histCosThetaStarBefore%d",i),sf).c_str(),"",50,-1.0,1.0));
-            HistInvMassPiPi2D.push_back(         new TH2D(MakeHistName(Form("histInvMassPiPi2D%d",i),sf).c_str(),"",30,0.44,0.56,30,0.44,0.56));
+            HistInvMassPiPi2D.push_back(         new TH2D(MakeHistName(Form("histInvMassPiPi2D%d",i),sf).c_str(),";m_{lead} [GeV];m_{sublead} [GeV]",80,1.07,1.27,80,1.07,1.27));
             HistArmenterosBefore.push_back(      new TH2D(MakeHistName(Form("histArmenterosBefore%d",i),sf).c_str(),";#alpha;p_{T}^{AP} [GeV/c]",100,-1.0,1.0,100,0.0,0.3)); 
             HistArmenterosCore.push_back(        new TH2D(MakeHistName(Form("histArmenterosCore%d",i),sf).c_str(),";#alpha;p_{T}^{AP} [GeV/c]",100,-1.0,1.0,100,0.0,0.3)); 
             HistArmenterosFringe.push_back(      new TH2D(MakeHistName(Form("histArmenterosFringe%d",i),sf).c_str(),";#alpha;p_{T}^{AP} [GeV/c]",100,-1.0,1.0,100,0.0,0.3));
-            HistMassMixed.push_back(             new TH1D(MakeHistName(Form("histMassMixed%d",i),sf).c_str(), ";m_{#pi#pi} [GeV];events", 50, 0.3, 0.7));
-            HistArmenterosMixed.push_back(       new TH2D(MakeHistName(Form("histArmenterosMixed%d",i),sf).c_str(),";#alpha;p_{T}^{AP} [GeV/c]",100,-1.0,1.0,100,0.0,0.3));
-            HistMassRaw.push_back(           new TH1D(MakeHistName(Form("histMassRaw%d",i),sf).c_str(),";m_{#pi#pi} [GeV/c^{2}];events",50,0.3,0.7));
-            HistMassLS.push_back(                new TH1D(MakeHistName(Form("histMassLS%d",i),sf).c_str(),";m_{LS} [GeV/c^{2}];events",50,0.3,0.7));
+            // HistMassMixed.push_back(             new TH1D(MakeHistName(Form("histMassMixed%d",i),sf).c_str(), ";m_{p#pi} [GeV];events", 100, 1.07, 1.27));
+            // HistArmenterosMixed.push_back(       new TH2D(MakeHistName(Form("histArmenterosMixed%d",i),sf).c_str(),";#alpha;p_{T}^{AP} [GeV/c]",100,-1.0,1.0,100,0.0,0.3));
+            HistMassRaw.push_back(           new TH1D(MakeHistName(Form("histMassRaw%d",i),sf).c_str(),";m_{p#pi} [GeV/c^{2}];events",100,1.07,1.27));
+            // HistMassLS.push_back(                new TH1D(MakeHistName(Form("histMassLS%d",i),sf).c_str(),";m_{LS} [GeV/c^{2}];events",100,1.07,1.27));
         }
 
         // N-1 histograms
@@ -175,7 +175,7 @@ int main(int argc, char** argv)
         vector<TH2D*> HistInvMassPiPi2DN1;
         vector<TH2D*> HistInvMassPiPi2D_BgTail;
         for (int i = 2; i < 6; i++) {
-            HistInvMassPiPiN1.push_back(         new TH1D(MakeHistName(Form("histInvMassPiPiN1%d",i),sf).c_str(),"",30,0.44,0.56));
+            HistInvMassPiPiN1.push_back(         new TH1D(MakeHistName(Form("histInvMassPiPiN1%d",i),sf).c_str(),";m_{p#pi} [GeV]",80,1.07,1.27));
             HistPtMissN1.push_back(              new TH1D(MakeHistName(Form("histPtMissN1%d",i),sf).c_str(),"",20,0,1));
             HistNTOFClusterN1.push_back(         new TH1D(MakeHistName(Form("histNTOFClusterN1%d",i),sf).c_str(),"",40,-0.5,40.5));
             HistDCABeamlineN1.push_back(         new TH1D(MakeHistName(Form("histDCABeamlineN1%d",i),sf).c_str(),"",25,0,5.0));
@@ -193,11 +193,11 @@ int main(int argc, char** argv)
             HistZDiffN1.push_back(               new TH1D(MakeHistName(Form("histZDiffN1%d",i),sf).c_str(),"",101,-200,200));
             HistZMeanN1.push_back(               new TH1D(MakeHistName(Form("histZMeanN1%d",i),sf).c_str(),"",51,-200,200));
             HistCosThetaStarN1.push_back(        new TH1D(MakeHistName(Form("histCosThetaStarN1%d",i),sf).c_str(),"",50,-1.0,1.0));
-            HistInvMassPiPi2DN1.push_back(       new TH2D(MakeHistName(Form("histInvMassPiPi2DN1%d",i),sf).c_str(),";m_{lead} [GeV];m_{sublead} [GeV]",30,0.44,0.56,30,0.44,0.56));
-            HistInvMassPiPi2D_BgTail.push_back(  new TH2D(MakeHistName(Form("histInvMassPiPi2D_BgTail%d",i),sf).c_str(),";m_{lead} [GeV];m_{sublead} [GeV]",30,0.44,0.56,30,0.44,0.56));
+            HistInvMassPiPi2DN1.push_back(       new TH2D(MakeHistName(Form("histInvMassPiPi2DN1%d",i),sf).c_str(),";m_{lead} [GeV];m_{sublead} [GeV]",80,1.07,1.27,80,1.07,1.27));
+            HistInvMassPiPi2D_BgTail.push_back(  new TH2D(MakeHistName(Form("histInvMassPiPi2D_BgTail%d",i),sf).c_str(),";m_{lead} [GeV];m_{sublead} [GeV]",80,1.07,1.27,80,1.07,1.27));
         }
 
-        TH1D* HistMassK0K0 = new TH1D(MakeHistName("HistMassK0K0",sf).c_str(), ";m_{K^{0}K^{0}} [GeV];events", 21, edges);
+        TH1D* HistMassK0K0 = new TH1D(MakeHistName("HistMassK0K0",sf).c_str(), ";m_{#Lambda#bar{#Lambda}} [GeV];events", 21, edges);
 
         // N-1 track quality plots
         vector<TH1D*> HistPtPionWithTofN1, HistPtPionWithoutTofN1;
@@ -218,7 +218,7 @@ int main(int argc, char** argv)
             vector<TH1D*> vPt, vMass, vKK;
             for (int j = 0; j < 11; j++) {
                 vPt.push_back(  new TH1D(MakeHistName(Form("histPtMissCF%d%d",i,j),   sf).c_str(),"",20,0,1));
-                vMass.push_back(new TH1D(MakeHistName(Form("histInvMassPiPiCF%d%d",i,j),sf).c_str(),"",30,0.44,0.56));
+                vMass.push_back(new TH1D(MakeHistName(Form("histInvMassPiPiCF%d%d",i,j),sf).c_str(),"",80,1.07,1.27));
                 vKK.push_back(  new TH1D(MakeHistName(Form("histInvMassKKCF%d%d",i,j),sf).c_str(),"", 21, edges));
             }
             HistPtMissCF.push_back(vPt);
@@ -327,20 +327,21 @@ int main(int argc, char** argv)
                 cout << "  Y Slope    : " << upcEvt->getBeamYSlope()    << " rad" << endl;
             }*/
 
+            // For lambdas each vector is [proton, pion]: one is Lambda (p, pi-), the other anti-Lambda (p-bar, pi+)
             vector<StUPCTrack const*> vPosNegPionLeadingKaon;
             vector<StUPCTrack const*> vPosNegPionSubLeadingKaon;
-            if (!FindPions(upcEvt, tracksWithTofHit, tracksWithoutTofHit, goodTracksWithoutTofHit,
-                           vPosNegPionLeadingKaon, vPosNegPionSubLeadingKaon, beamPar)) continue;
+            if (!FindLambdas(upcEvt, tracksWithTofHit, tracksWithoutTofHit, goodTracksWithoutTofHit,
+                             vPosNegPionLeadingKaon, vPosNegPionSubLeadingKaon, beamPar, config)) continue;
             cPionsFound++;
 
             int iH = tracksWithTofHit.size() - 2;
 
             TVector3 const tryVec(0,0,0);
             StUPCV0 leadingKaon(vPosNegPionLeadingKaon[0], vPosNegPionLeadingKaon[1],
-                                ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION,
+                                ExclusiveK0K0::MASS_PROTON, ExclusiveK0K0::MASS_PION,
                                 1, 1, tryVec, beamPar, upcEvt->getMagneticField(), true);
             StUPCV0 subLeadingKaon(vPosNegPionSubLeadingKaon[0], vPosNegPionSubLeadingKaon[1],
-                                   ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION,
+                                   ExclusiveK0K0::MASS_PROTON, ExclusiveK0K0::MASS_PION,
                                    1, 1, tryVec, beamPar, upcEvt->getMagneticField(), true);
             
             vector<bool*> vCuts;
@@ -422,23 +423,14 @@ int main(int argc, char** argv)
             if (DCABeamlineLeadingKaon <= dcaBeamLeadingCut && DCABeamlineSubLeadingKaon <= dcaBeamSubLeadingCut)
                 areBothDcaBeamlineSmall = true;
 
-            if (tracksWithTofHit.size() == 5 || tracksWithTofHit.size() == 4)
-            {
-                if ((decayLengthLeadingKaon    <= config.decayLength || cosLeadingKaon    >= config.cosPA) &&
-                    (decayLengthSubLeadingKaon <= config.decayLength || cosSubLeadingKaon >= config.cosPA))
-                    areBothPointingAngleOrDecayLength = true;
-            }
-            else if (tracksWithTofHit.size() == 3)
-            {
-                if ((decayLengthLeadingKaon <= config.decayLength || cosLeadingKaon >= config.cosPA) &&
-                    cosSubLeadingKaon >= config.cosPA23)
-                    areBothPointingAngleOrDecayLength = true;
-            }
-            else if (tracksWithTofHit.size() == 2)
-            {
-                if (cosLeadingKaon >= config.cosPA23 && cosSubLeadingKaon >= config.cosPA23)
-                    areBothPointingAngleOrDecayLength = true;
-            }
+            // cosPA always required since decaylength is off
+            // (cosPA for TOF+TOF, cosPA23 for TOF+non-TOF) and the decay length
+            // very large config.decayLength switches it off
+            double cosLeadingCut    = (tracksWithTofHit.size() >= 3) ? config.cosPA : config.cosPA23;
+            double cosSubLeadingCut = (tracksWithTofHit.size() >= 4) ? config.cosPA : config.cosPA23;
+            if (cosLeadingKaon    >= cosLeadingCut    && decayLengthLeadingKaon    <= config.decayLength &&
+                cosSubLeadingKaon >= cosSubLeadingCut && decayLengthSubLeadingKaon <= config.decayLength)
+                areBothPointingAngleOrDecayLength = true;
 
             vCuts.push_back(&areBothDcaDaughtersSmall);
             vCuts.push_back(&areBothDcaBeamlineSmall);
@@ -536,65 +528,65 @@ int main(int argc, char** argv)
             // LIKE-SIGN (LS) BACKGROUND RECONSTRUCTION
             // =========================================================
             // 1. Ensure the event passed the global cluster and anti-elastic cuts first
-            if (isNumberOfTofClusterSmall && antiElastic) {
-                StUPCV0 fakeKaonPlus(vPosNegPionLeadingKaon[0], vPosNegPionSubLeadingKaon[0], ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar, upcEvt->getMagneticField(), true);
-                StUPCV0 fakeKaonMinus(vPosNegPionLeadingKaon[1], vPosNegPionSubLeadingKaon[1], ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar, upcEvt->getMagneticField(), true);
+            // if (isNumberOfTofClusterSmall && antiElastic) {
+            //     StUPCV0 fakeKaonPlus(vPosNegPionLeadingKaon[0], vPosNegPionSubLeadingKaon[0], ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar, upcEvt->getMagneticField(), true);
+            //     StUPCV0 fakeKaonMinus(vPosNegPionLeadingKaon[1], vPosNegPionSubLeadingKaon[1], ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar, upcEvt->getMagneticField(), true);
 
-                double dcaBeamLeadingCutLS = (tracksWithTofHit.size() >= 3) ? config.dcaBeamline4 : config.dcaBeamline23;
-                double dcaDauLeadingCutLS  = (tracksWithTofHit.size() >= 3) ? config.dcaDaughters4 : config.dcaDaughters23;
-                double dcaBeamSubLeadingCutLS = (tracksWithTofHit.size() >= 4) ? config.dcaBeamline4 : config.dcaBeamline23;
-                double dcaDauSubLeadingCutLS  = (tracksWithTofHit.size() >= 4) ? config.dcaDaughters4 : config.dcaDaughters23;
-                double paCutLS = (tracksWithTofHit.size() <= 3) ? config.cosPA23 : config.cosPA;
+            //     double dcaBeamLeadingCutLS = (tracksWithTofHit.size() >= 3) ? config.dcaBeamline4 : config.dcaBeamline23;
+            //     double dcaDauLeadingCutLS  = (tracksWithTofHit.size() >= 3) ? config.dcaDaughters4 : config.dcaDaughters23;
+            //     double dcaBeamSubLeadingCutLS = (tracksWithTofHit.size() >= 4) ? config.dcaBeamline4 : config.dcaBeamline23;
+            //     double dcaDauSubLeadingCutLS  = (tracksWithTofHit.size() >= 4) ? config.dcaDaughters4 : config.dcaDaughters23;
+            //     double paCutLS = (tracksWithTofHit.size() <= 3) ? config.cosPA23 : config.cosPA;
 
-                // 2. Evaluate DCA and Pointing Angle for LS pairs
-                bool lsDcaPass = (fakeKaonPlus.dcaDaughters() <= dcaDauLeadingCutLS && fakeKaonMinus.dcaDaughters() <= dcaDauSubLeadingCutLS &&
-                                  fakeKaonPlus.DCABeamLine() <= dcaBeamLeadingCutLS && fakeKaonMinus.DCABeamLine() <= dcaBeamSubLeadingCutLS);
+            //     // 2. Evaluate DCA and Pointing Angle for LS pairs
+            //     bool lsDcaPass = (fakeKaonPlus.dcaDaughters() <= dcaDauLeadingCutLS && fakeKaonMinus.dcaDaughters() <= dcaDauSubLeadingCutLS &&
+            //                       fakeKaonPlus.DCABeamLine() <= dcaBeamLeadingCutLS && fakeKaonMinus.DCABeamLine() <= dcaBeamSubLeadingCutLS);
 
-                bool lsPaPass = false;
-                if (tracksWithTofHit.size() >= 4) {
-                    lsPaPass = (fakeKaonPlus.decayLengthHypo() <= config.decayLength || fakeKaonPlus.pointingAngleHypo() >= config.cosPA) &&
-                               (fakeKaonMinus.decayLengthHypo() <= config.decayLength || fakeKaonMinus.pointingAngleHypo() >= config.cosPA);
-                } else if (tracksWithTofHit.size() == 3) {
-                    lsPaPass = (fakeKaonPlus.decayLengthHypo() <= config.decayLength || fakeKaonPlus.pointingAngleHypo() >= config.cosPA) &&
-                               fakeKaonMinus.pointingAngleHypo() >= config.cosPA23;
-                } else if (tracksWithTofHit.size() == 2) {
-                    lsPaPass = (fakeKaonPlus.pointingAngleHypo() >= config.cosPA23 && fakeKaonMinus.pointingAngleHypo() >= config.cosPA23);
-                }
+            //     bool lsPaPass = false;
+            //     if (tracksWithTofHit.size() >= 4) {
+            //         lsPaPass = (fakeKaonPlus.decayLengthHypo() <= config.decayLength || fakeKaonPlus.pointingAngleHypo() >= config.cosPA) &&
+            //                    (fakeKaonMinus.decayLengthHypo() <= config.decayLength || fakeKaonMinus.pointingAngleHypo() >= config.cosPA);
+            //     } else if (tracksWithTofHit.size() == 3) {
+            //         lsPaPass = (fakeKaonPlus.decayLengthHypo() <= config.decayLength || fakeKaonPlus.pointingAngleHypo() >= config.cosPA) &&
+            //                    fakeKaonMinus.pointingAngleHypo() >= config.cosPA23;
+            //     } else if (tracksWithTofHit.size() == 2) {
+            //         lsPaPass = (fakeKaonPlus.pointingAngleHypo() >= config.cosPA23 && fakeKaonMinus.pointingAngleHypo() >= config.cosPA23);
+            //     }
 
-                if (lsDcaPass && lsPaPass) {
-                    // 3. Evaluate strict exclusivity cuts for the fake pairs
-                    double pTmiss_LS;
-                    CheckPtMiss(fakeKaonPlus, fakeKaonMinus, protonE, protonW, pTmiss_LS);
+            //     if (lsDcaPass && lsPaPass) {
+            //         // 3. Evaluate strict exclusivity cuts for the fake pairs
+            //         double pTmiss_LS;
+            //         CheckPtMiss(fakeKaonPlus, fakeKaonMinus, protonE, protonW, pTmiss_LS);
                     
-                    double zdiff_LS = fakeKaonPlus.decayVertex().Z() - fakeKaonMinus.decayVertex().Z();
-                    double zmean_LS = (fakeKaonPlus.decayVertex().Z() + fakeKaonMinus.decayVertex().Z()) / 2.0;
+            //         double zdiff_LS = fakeKaonPlus.decayVertex().Z() - fakeKaonMinus.decayVertex().Z();
+            //         double zmean_LS = (fakeKaonPlus.decayVertex().Z() + fakeKaonMinus.decayVertex().Z()) / 2.0;
                     
-                    bool isZmeanSmall_LS = (abs(zmean_LS) <= config.zmeanMax);
-                    bool isZdiffSmall_LS = (abs(zdiff_LS) <= config.zdiffMax);
-                    bool areCosThetaStarSmall_LS = (abs(fakeKaonPlus.cosThetaStar()) <= config.cosThetaStarMax &&
-                                                    abs(fakeKaonMinus.cosThetaStar()) <= config.cosThetaStarMax);
+            //         bool isZmeanSmall_LS = (abs(zmean_LS) <= config.zmeanMax);
+            //         bool isZdiffSmall_LS = (abs(zdiff_LS) <= config.zdiffMax);
+            //         bool areCosThetaStarSmall_LS = (abs(fakeKaonPlus.cosThetaStar()) <= config.cosThetaStarMax &&
+            //                                         abs(fakeKaonMinus.cosThetaStar()) <= config.cosThetaStarMax);
 
-                    // 4. Evaluate Kinematic correlations for LS
-                    TLorentzVector K0K0_LS = fakeKaonPlus.lorentzVector() + fakeKaonMinus.lorentzVector();
-                    double massK0K0_LS = K0K0_LS.M();
-                    double ksiCorrelation_LS = massK0K0_LS/510.0 - sqrt(ksiENew*ksiWNew);
-                    double etaCorrelation_LS = K0K0_LS.Rapidity() - 0.5*log(ksiENew/ksiWNew);
-                    double corrE_LS = massK0K0_LS/510.0 * exp(-K0K0_LS.Rapidity()) - ksiE;
-                    double corrW_LS = massK0K0_LS/510.0 * exp(+K0K0_LS.Rapidity()) - ksiW;
+            //         // 4. Evaluate Kinematic correlations for LS
+            //         TLorentzVector K0K0_LS = fakeKaonPlus.lorentzVector() + fakeKaonMinus.lorentzVector();
+            //         double massK0K0_LS = K0K0_LS.M();
+            //         double ksiCorrelation_LS = massK0K0_LS/510.0 - sqrt(ksiENew*ksiWNew);
+            //         double etaCorrelation_LS = K0K0_LS.Rapidity() - 0.5*log(ksiENew/ksiWNew);
+            //         double corrE_LS = massK0K0_LS/510.0 * exp(-K0K0_LS.Rapidity()) - ksiE;
+            //         double corrW_LS = massK0K0_LS/510.0 * exp(+K0K0_LS.Rapidity()) - ksiW;
 
-                    bool isKsiCorrSmall_LS = (abs(ksiCorrelation_LS) < config.ksiCorrMax);
-                    bool isEtaCorrSmall_LS = (abs(etaCorrelation_LS) < config.etaCorrMax);
-                    bool areSeparateCorr_LS = (abs(corrE_LS) < config.separateCorrMax && abs(corrW_LS) < config.separateCorrMax);
+            //         bool isKsiCorrSmall_LS = (abs(ksiCorrelation_LS) < config.ksiCorrMax);
+            //         bool isEtaCorrSmall_LS = (abs(etaCorrelation_LS) < config.etaCorrMax);
+            //         bool areSeparateCorr_LS = (abs(corrE_LS) < config.separateCorrMax && abs(corrW_LS) < config.separateCorrMax);
 
-                    // 5. Fill only if ALL cuts are passed
-                    if ((pTmiss_LS <= config.ptMissMax) && isZmeanSmall_LS && isZdiffSmall_LS && 
-                        areCosThetaStarSmall_LS && isKsiCorrSmall_LS && isEtaCorrSmall_LS && areSeparateCorr_LS) {
+            //         // 5. Fill only if ALL cuts are passed
+            //         if ((pTmiss_LS <= config.ptMissMax) && isZmeanSmall_LS && isZdiffSmall_LS && 
+            //             areCosThetaStarSmall_LS && isKsiCorrSmall_LS && isEtaCorrSmall_LS && areSeparateCorr_LS) {
                         
-                        HistMassLS[iH]->Fill(fakeKaonPlus.m());
-                        HistMassLS[iH]->Fill(fakeKaonMinus.m());
-                    }
-                }
-            }
+            //             HistMassLS[iH]->Fill(fakeKaonPlus.m());
+            //             HistMassLS[iH]->Fill(fakeKaonMinus.m());
+            //         }
+            //     }
+            // }
             // =========================================================
 
             // ---- N-1 histograms ----------------------------------------
@@ -607,16 +599,18 @@ int main(int argc, char** argv)
                 HistMassRaw[iH]->Fill(leadingKaonMass);
                 
                 // --- ARMENTEROS-PODOLANSKY CALCULATION  ---
-                // Extract momentum vectors for the leading kaon daughters
+                // Extract momentum vectors for the leading lambda daughters.
+                StUPCTrack const* posTrackL = vPosNegPionLeadingKaon[0]->getCharge() > 0 ? vPosNegPionLeadingKaon[0] : vPosNegPionLeadingKaon[1];
+                StUPCTrack const* negTrackL = vPosNegPionLeadingKaon[0]->getCharge() > 0 ? vPosNegPionLeadingKaon[1] : vPosNegPionLeadingKaon[0];
                 TVector3 pPlusL;
-                pPlusL.SetPtEtaPhi(vPosNegPionLeadingKaon[0]->getPt(), 
-                                vPosNegPionLeadingKaon[0]->getEta(), 
-                                vPosNegPionLeadingKaon[0]->getPhi());
+                pPlusL.SetPtEtaPhi(posTrackL->getPt(), 
+                                posTrackL->getEta(), 
+                                posTrackL->getPhi());
 
                 TVector3 pMinusL;
-                pMinusL.SetPtEtaPhi(vPosNegPionLeadingKaon[1]->getPt(), 
-                                    vPosNegPionLeadingKaon[1]->getEta(), 
-                                    vPosNegPionLeadingKaon[1]->getPhi());
+                pMinusL.SetPtEtaPhi(negTrackL->getPt(), 
+                                    negTrackL->getEta(), 
+                                    negTrackL->getPhi());
 
                 // Reconstruct approximate flight path
                 TVector3 pK0sL = pPlusL + pMinusL; 
@@ -627,10 +621,9 @@ int main(int argc, char** argv)
                 double pT_APL = pPlusL.Cross(uK0sL).Mag();
                 
                 HistArmenterosBefore[iH]->Fill(alphaL, pT_APL);
-                // the conditional logic for the new mass windows here:
-                bool isCore = (leadingKaonMass >= 0.48 && leadingKaonMass <= 0.52);
-                bool isFringe = ((leadingKaonMass >= 0.47 && leadingKaonMass < 0.48) || 
-                                 (leadingKaonMass > 0.52 && leadingKaonMass <= 0.53));
+                bool isCore = (leadingKaonMass >= config.massWinLow && leadingKaonMass <= config.massWinHigh);
+                bool isFringe = ((leadingKaonMass >= config.massWinLow - 0.01 && leadingKaonMass < config.massWinLow) || 
+                                 (leadingKaonMass > config.massWinHigh && leadingKaonMass <= config.massWinHigh + 0.01));
 
                 if (isCore) {
                     HistArmenterosCore[iH]->Fill(alphaL, pT_APL);
@@ -639,52 +632,52 @@ int main(int argc, char** argv)
                 }
                 // --------------------------------------------------
                 // --- ARMENTEROS-PODOLANSKY EVENT MIXING ---
-                double vz = upcEvt->getVertex(0)->getPosZ();
-                int zBin = (int)((vz + 80.0) / 10.0);
-                int tofBin = tracksWithTofHit.size() - 2; // 2->0, 3->1, 4->2, 5->3
+                // double vz = upcEvt->getVertex(0)->getPosZ();
+                // int zBin = (int)((vz + 80.0) / 10.0);
+                // int tofBin = tracksWithTofHit.size() - 2; // 2->0, 3->1, 4->2, 5->3
 
-                if (zBin >= 0 && zBin < nZBins && tofBin >= 0 && tofBin < nTofBins) {
-                    // 1. Mix current pi+ with stored pi- from previous events in this pool bin
-                    for (const auto& pastEventTracks : mixingPool[zBin][tofBin]) {
-                        for (const auto& pastTrk : pastEventTracks) {
-                            if (pastTrk.charge < 0) {
-                                TVector3 pPlusMix = pPlusL;
-                                TVector3 pMinusMix = pastTrk.momentum;
-                                TVector3 pK0sMix = pPlusMix + pMinusMix;
-                                TVector3 uK0sMix = pK0sMix.Unit();
+                // if (zBin >= 0 && zBin < nZBins && tofBin >= 0 && tofBin < nTofBins) {
+                //     // 1. Mix current pi+ with stored pi- from previous events in this pool bin
+                //     for (const auto& pastEventTracks : mixingPool[zBin][tofBin]) {
+                //         for (const auto& pastTrk : pastEventTracks) {
+                //             if (pastTrk.charge < 0) {
+                //                 TVector3 pPlusMix = pPlusL;
+                //                 TVector3 pMinusMix = pastTrk.momentum;
+                //                 TVector3 pK0sMix = pPlusMix + pMinusMix;
+                //                 TVector3 uK0sMix = pK0sMix.Unit();
 
-                                double alphaMix = (pPlusMix.Dot(uK0sMix) - pMinusMix.Dot(uK0sMix)) / 
-                                                  (pPlusMix.Dot(uK0sMix) + pMinusMix.Dot(uK0sMix));
-                                double pT_APMix = pPlusMix.Cross(uK0sMix).Mag();
+                //                 double alphaMix = (pPlusMix.Dot(uK0sMix) - pMinusMix.Dot(uK0sMix)) / 
+                //                                   (pPlusMix.Dot(uK0sMix) + pMinusMix.Dot(uK0sMix));
+                //                 double pT_APMix = pPlusMix.Cross(uK0sMix).Mag();
 
-                                HistArmenterosMixed[iH]->Fill(alphaMix, pT_APMix);
+                //                 HistArmenterosMixed[iH]->Fill(alphaMix, pT_APMix);
 
-                                // Add mass calculation here:
-                                TLorentzVector lvPlusMix, lvMinusMix;
-                                lvPlusMix.SetVectM(pPlusMix, ExclusiveK0K0::MASS_PION);
-                                lvMinusMix.SetVectM(pMinusMix, ExclusiveK0K0::MASS_PION);
-                                double massMix = (lvPlusMix + lvMinusMix).M();
+                //                 // Add mass calculation here:
+                //                 TLorentzVector lvPlusMix, lvMinusMix;
+                //                 lvPlusMix.SetVectM(pPlusMix, ExclusiveK0K0::MASS_PION);
+                //                 lvMinusMix.SetVectM(pMinusMix, ExclusiveK0K0::MASS_PION);
+                //                 double massMix = (lvPlusMix + lvMinusMix).M();
                                 
-                                HistMassMixed[iH]->Fill(massMix);
-                                cMixedPairs++; // Increment mixed pair counter
-                            }
-                        }
-                    }
+                //                 HistMassMixed[iH]->Fill(massMix);
+                //                 cMixedPairs++; // Increment mixed pair counter
+                //             }
+                //         }
+                //     }
 
-                    // 2. Add current event's leading kaon pion candidates to the pool
-                    vector<MixedPionCandidate> currentEventPions;
-                    MixedPionCandidate posPion = { pPlusL, +1 };
-                    MixedPionCandidate negPion = { pMinusL, -1 };
-                    currentEventPions.push_back(posPion);
-                    currentEventPions.push_back(negPion);
+                //     // 2. Add current event's leading kaon pion candidates to the pool
+                //     vector<MixedPionCandidate> currentEventPions;
+                //     MixedPionCandidate posPion = { pPlusL, +1 };
+                //     MixedPionCandidate negPion = { pMinusL, -1 };
+                //     currentEventPions.push_back(posPion);
+                //     currentEventPions.push_back(negPion);
 
-                    mixingPool[zBin][tofBin].push_back(currentEventPions);
-                    cPoolInsertions++; // Increment pool insertion counter
+                //     mixingPool[zBin][tofBin].push_back(currentEventPions);
+                //     cPoolInsertions++; // Increment pool insertion counter
 
-                    if (mixingPool[zBin][tofBin].size() > maxPoolDepth) {
-                        mixingPool[zBin][tofBin].pop_front();
-                    }
-                }
+                //     if (mixingPool[zBin][tofBin].size() > maxPoolDepth) {
+                //         mixingPool[zBin][tofBin].pop_front();
+                //     }
+                // }
                 // ------------------------------------------
             }
             
@@ -867,32 +860,32 @@ int main(int argc, char** argv)
         cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC3:   N_TOF in selected set",           cValidTracks,  pct(cValidTracks),  rel(cValidTracks,   cVertex))       << endl;
         cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC3.1-3.3: pT>0.2,|eta|<0.9,Nfit>=20",   cTofGood,      pct(cTofGood),      rel(cTofGood,       cValidTracks))  << endl;
         cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC3.4: charge balance ",                 cComplementary,pct(cComplementary),rel(cComplementary, cTofGood))     << endl;
-        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "       Pion pairs reconstructed",        cPionsFound,   pct(cPionsFound),   rel(cPionsFound,    cComplementary)) << endl;
+        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "       Lambda pairs reconstructed",      cPionsFound,   pct(cPionsFound),   rel(cPionsFound,    cComplementary)) << endl;
         cout << "╠══════════════════════════════════════════════════════════════════════════╣" << endl;
-        cout << "║  -- SC 4: K0S exclusivity --                                             ║" << endl;
-        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC4.1: K0S mass window",                  cMassWindow,  pct(cMassWindow),  rel(cMassWindow,  cPionsFound))   << endl;
+        cout << "║  -- SC 4: Lambda exclusivity --                                          ║" << endl;
+        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC4.1: Lambda mass window",               cMassWindow,  pct(cMassWindow),  rel(cMassWindow,  cPionsFound))   << endl;
         cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC4.2: + pT miss",                        cPtMiss,      pct(cPtMiss),      rel(cPtMiss,      cMassWindow))   << endl;
         cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC4.3: + TOF clusters",                   cTofClusters, pct(cTofClusters), rel(cTofClusters, cPtMiss))       << endl;
         cout << "╠══════════════════════════════════════════════════════════════════════════╣" << endl;
-        cout << "║  -- SC 5: K0S topology --                                                ║" << endl;
+        cout << "║  -- SC 5: Lambda topology --                                             ║" << endl;
         cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC5:   + DCA daughters",                  cDcaDaughters,pct(cDcaDaughters),rel(cDcaDaughters, cTofClusters)) << endl;
         cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC5:   + DCA beamline",                   cDcaBeamline, pct(cDcaBeamline), rel(cDcaBeamline, cDcaDaughters)) << endl;
-        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC5:   + pointing angle / decay length",  cPointing,    pct(cPointing),    rel(cPointing,    cDcaBeamline))  << endl;
+        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC5:   + pointing angle",                 cPointing,    pct(cPointing),    rel(cPointing,    cDcaBeamline))  << endl;
         cout << "╠══════════════════════════════════════════════════════════════════════════╣" << endl;
         cout << "║  -- SC 6: Anti-elastic --                                                ║" << endl;
         cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC6:   + anti-elastic (ksi/momenta)",     cAntiElastic, pct(cAntiElastic), rel(cAntiElastic, cPointing))     << endl;
         cout << "╠══════════════════════════════════════════════════════════════════════════╣" << endl;
         cout << "║  -- SC 7: Kinematic correlations --                                      ║" << endl;
-        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC7.1: + ksi correlation <0.004",         cKsiCorr,     pct(cKsiCorr),     rel(cKsiCorr,     cAntiElastic))  << endl;
-        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC7.2: + eta correlation <0.9",           cEtaCorr,     pct(cEtaCorr),     rel(cEtaCorr,     cKsiCorr))      << endl;
-        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC7.3: + corrE, corrW <0.004",            cSepCorr,     pct(cSepCorr),     rel(cSepCorr,     cEtaCorr))      << endl;
+        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC7.1: + ksi correlation",                cKsiCorr,     pct(cKsiCorr),     rel(cKsiCorr,     cAntiElastic))  << endl;
+        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC7.2: + eta correlation",                cEtaCorr,     pct(cEtaCorr),     rel(cEtaCorr,     cKsiCorr))      << endl;
+        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC7.3: + corrE, corrW",                   cSepCorr,     pct(cSepCorr),     rel(cSepCorr,     cEtaCorr))      << endl;
         cout << "╠══════════════════════════════════════════════════════════════════════════╣" << endl;
         cout << "║  -- SC 8: Decay vertex positions --                                      ║" << endl;
-        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC8.1: + |zmean| <=80 cm",                cZmean,       pct(cZmean),       rel(cZmean,       cSepCorr))      << endl;
-        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC8.2: + |zdiff| <=15 cm",                cZdiff,       pct(cZdiff),       rel(cZdiff,       cZmean))        << endl;
+        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC8.1: + |zmean|",                        cZmean,       pct(cZmean),       rel(cZmean,       cSepCorr))      << endl;
+        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC8.2: + |zdiff|",                        cZdiff,       pct(cZdiff),       rel(cZdiff,       cZmean))        << endl;
         cout << "╠══════════════════════════════════════════════════════════════════════════╣" << endl;
         cout << "║  -- SC 9: Angular distribution --                                        ║" << endl;
-        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC9:   + |cos(theta*)| <=0.8",            cCosThetaStar,pct(cCosThetaStar),rel(cCosThetaStar,cZdiff))        << endl;
+        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC9:   + |cos(theta*)|",                  cCosThetaStar,pct(cCosThetaStar),rel(cCosThetaStar,cZdiff))        << endl;
         cout << "╠══════════════════════════════════════════════════════════════════════════╣" << endl;
         cout << Form("║  %-42s  %10lld                       ║", ">>> FINAL EXCLUSIVE SAMPLE <<<",              cCosThetaStar)                                                      << endl;
         cout << "╚══════════════════════════════════════════════════════════════════════════╝" << endl;
@@ -945,10 +938,10 @@ int main(int argc, char** argv)
             HistArmenterosCore[i]->Write();
             HistArmenterosFringe[i]->Write();
 
-            HistArmenterosMixed[i]->Write();
-            HistMassMixed[i]->Write();
+            // HistArmenterosMixed[i]->Write();
+            // HistMassMixed[i]->Write();
             HistMassRaw[i]->Write();
-            HistMassLS[i]->Write();
+            // HistMassLS[i]->Write();
             for (int j = 0; j < 11; j++) {
                 HistPtMissCF[i][j]->Write();
                 HistInvMassPiPiCF[i][j]->Write();

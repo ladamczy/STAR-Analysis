@@ -15,7 +15,7 @@ ROOT_LIBS=$(root-config --libs)
 ROOT_EG_LIB="-lEG"  # Add EG library explicitly
 
 # Set the library path
-STAR_UPC_LIB_DIR="/home/sbhosale/Work/STAR-Analysis/star-upc-new/build"
+STAR_UPC_LIB_DIR="/home/alkot/STAR-Analysis-Exclusive/star-upc-new/build"
 
 # Compile EventAnalyzer
 echo "Compiling EventAnalyzer..."

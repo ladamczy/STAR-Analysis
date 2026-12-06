@@ -200,4 +200,27 @@ inline std::vector<CutConfig> CreateSystematicConfigs() {
     return configs;
 }
 
+// Nominal cuts for the Lambda + anti-Lambda analysis
+// Cuts not set here keep the K0S values from the CutConfig constructor
+inline CutConfig LambdaCutConfig(std::string n = "nominal") {
+    CutConfig c(n);
+    c.massWinLow      = 1.11;
+    c.massWinHigh     = 1.13;
+    c.ptMissMax       = 0.15;
+    c.dcaBeamline4    = 5.0;
+    c.dcaBeamline23   = 5.0;
+    c.dcaDaughters4   = 5.0;
+    c.dcaDaughters23  = 5.0;
+    c.cosPA           = 0.925;
+    c.cosPA23         = 0.925;
+    c.decayLength     = 1.0e6;  // [cm] effectively no decay-length cut for now
+    c.ksiCorrMax      = 0.01;
+    c.etaCorrMax      = 1.0;
+    c.separateCorrMax = 0.01;
+    c.zmeanMax        = 80.0;
+    c.zdiffMax        = 50.0;
+    c.cosThetaStarMax = 0.8;
+    return c;
+}
+
 #endif // SYSTEMATIC_CUTS_H
