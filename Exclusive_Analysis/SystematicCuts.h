@@ -204,7 +204,7 @@ inline std::vector<CutConfig> CreateSystematicConfigs() {
 // Cuts not set here keep the K0S values from the CutConfig constructor
 inline CutConfig LambdaCutConfig(std::string n = "nominal") {
     CutConfig c(n);
-    c.massWinLow      = 1.11;
+    c.massWinLow      = 1.10;
     c.massWinHigh     = 1.13;
     c.ptMissMax       = 0.15;
     c.dcaBeamline4    = 5.0;
