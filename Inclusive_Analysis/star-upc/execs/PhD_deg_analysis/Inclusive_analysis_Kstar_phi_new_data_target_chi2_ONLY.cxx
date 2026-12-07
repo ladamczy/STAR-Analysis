@@ -71,7 +71,9 @@ TFile* getNewestFile(std::string folder, std::string filename);
 StEfficiencyCorrector3D* getInitialisedEfficiencyCorrector(std::string folder, CHARGE charge, PARTICLES particle);
 std::pair<PARTICLES, PARTICLES> getPairPID(std::string pair_with_underscore);
 StEfficiencyCorrector3D::ParticleType enumPIDTranslator(PARTICLES pid);
+std::string reversePair(std::string pair_with_underscore);
 std::string reversePairAndRemoveUnderscore(std::string pair_with_underscore);
+bool limitsForParticles(std::string pair_with_underscore, StUPCTrack* track1, StUPCTrack* track2);
 
 int main(int argc, char** argv){
 
@@ -678,6 +680,11 @@ int main(int argc, char** argv){
                             std::pair<PARTICLES, PARTICLES> pairPID = pairTabPID[pair_number];
                             std::string temp_pair = pairTab[pair_number];
 
+                            //testing custom particle limits (in particular (not yet, TODO) Kaon_pT>0.25)
+                            if(!limitsForParticles(pairTabWithUnderscores[pair_number], vector_Track_positive[i], vector_Track_negative[j])){
+                                continue;
+                            }
+
                             //calculating physics (general)
                             vector_Track_positive[i]->getLorentzVector(positive_track, particleMass[pairPID.first]);
                             vector_Track_negative[j]->getLorentzVector(negative_track, particleMass[pairPID.second]);
@@ -877,6 +884,11 @@ int main(int argc, char** argv){
                             std::string temp_pair = pairTab[pair_number];
                             std::string reverse_temp_pair = reversePairAndRemoveUnderscore(pairTabWithUnderscores[pair_number]);
 
+                            //testing custom particle limits (in particular (not yet, TODO) Kaon_pT>0.25)
+                            if(!limitsForParticles(reversePair(pairTabWithUnderscores[pair_number]), vector_Track_positive[i], vector_Track_positive[j])){
+                                continue;
+                            }
+
                             //calculating physics (general)
                             vector_Track_positive[i]->getLorentzVector(positive_track, particleMass[pairPID.first]);
                             vector_Track_positive[j]->getLorentzVector(positive_track2, particleMass[pairPID.second]);
@@ -940,6 +952,11 @@ int main(int argc, char** argv){
                             std::pair<PARTICLES, PARTICLES> pairPID = pairTabPID[pair_number];
                             std::string temp_pair = pairTab[pair_number];
                             std::string reverse_temp_pair = reversePairAndRemoveUnderscore(pairTabWithUnderscores[pair_number]);
+
+                            //testing custom particle limits (in particular (not yet, TODO) Kaon_pT>0.25)
+                            if(!limitsForParticles(reversePair(pairTabWithUnderscores[pair_number]), vector_Track_negative[i], vector_Track_negative[j])){
+                                continue;
+                            }
 
                             //calculating physics (general)
                             vector_Track_negative[i]->getLorentzVector(negative_track, particleMass[pairPID.first]);
@@ -1007,6 +1024,11 @@ int main(int argc, char** argv){
                             std::pair<PARTICLES, PARTICLES> pairPID = pairTabPID[pair_number];
                             std::string temp_pair = pairTab[pair_number];
 
+                            //testing custom particle limits (in particular (not yet, TODO) Kaon_pT>0.25)
+                            if(!limitsForParticles(pairTabWithUnderscores[pair_number], vector_Track_positive[i], vector_Track_negative[j])){
+                                continue;
+                            }
+
                             //calculating physics (general)
                             vector_Track_positive[i]->getLorentzVector(positive_track, particleMass[pairPID.first]);
                             vector_Track_negative[j]->getLorentzVector(negative_track, particleMass[pairPID.second]);
@@ -1068,6 +1090,11 @@ int main(int argc, char** argv){
                             //getting all the indentificators out
                             std::pair<PARTICLES, PARTICLES> pairPID = pairTabPID[pair_number];
                             std::string temp_pair = pairTab[pair_number];
+
+                            //testing custom particle limits (in particular (not yet, TODO) Kaon_pT>0.25)
+                            if(!limitsForParticles(pairTabWithUnderscores[pair_number], vector_Track_positive[i], vector_Track_negative[j])){
+                                continue;
+                            }
 
                             //calculating physics (general)
                             vector_Track_positive[i]->getLorentzVector(positive_track, particleMass[pairPID.first]);
@@ -1131,6 +1158,11 @@ int main(int argc, char** argv){
                         if(chi2Map[pairTabWithUnderscores[pair_number]]<9){
                             //getting all the indentificators out
                             std::string temp_pair = pairTab[pair_number];
+
+                            //testing custom particle limits (in particular (not yet, TODO) Kaon_pT>0.25)
+                            if(!limitsForParticles(pairTabWithUnderscores[pair_number], vector_Track_positive[i], vector_Track_negative[j])){
+                                continue;
+                            }
 
                             //positive
                             map_of_queue_of_previous_vector_Tracks_positive[temp_pair].back().push_back(new StUPCTrack());
@@ -1619,9 +1651,56 @@ StEfficiencyCorrector3D::ParticleType enumPIDTranslator(PARTICLES pid){
     }
 }
 
+std::string reversePair(std::string pair_with_underscore){
+    int underscore_position = pair_with_underscore.find("_");
+    std::string firstPID = pair_with_underscore.substr(0, underscore_position);
+    std::string secondPID = pair_with_underscore.substr(underscore_position+1, pair_with_underscore.size()-1-underscore_position);
+    return secondPID+"_"+firstPID;
+}
+
 std::string reversePairAndRemoveUnderscore(std::string pair_with_underscore){
     int underscore_position = pair_with_underscore.find("_");
     std::string firstPID = pair_with_underscore.substr(0, underscore_position);
     std::string secondPID = pair_with_underscore.substr(underscore_position+1, pair_with_underscore.size()-1-underscore_position);
     return secondPID+firstPID;
+}
+
+bool limitsForParticles(std::string pair_with_underscore, StUPCTrack* track1, StUPCTrack* track2){
+    std::pair<PARTICLES, PARTICLES> IDs = getPairPID(pair_with_underscore);
+
+    auto single_particle_limits = [](StUPCTrack* temp_track, PARTICLES temp_id){
+        if(temp_track->getCharge()>0){
+            switch(temp_id){
+            case Pion:
+                return temp_track->getPt()>0.2;
+                break;
+            case Kaon:
+                return temp_track->getPt()>0.2;
+                break;
+            case Proton:
+                return temp_track->getPt()>0.2;
+                break;
+            default:
+                return false;
+                break;
+            }
+        } else{
+            switch(temp_id){
+            case Pion:
+                return temp_track->getPt()>0.2;
+                break;
+            case Kaon:
+                return temp_track->getPt()>0.2;
+                break;
+            case Proton:
+                return temp_track->getPt()>0.2;
+                break;
+            default:
+                return false;
+                break;
+            }
+        }
+    };
+
+    return single_particle_limits(track1, IDs.first)&&single_particle_limits(track2, IDs.second);
 }
