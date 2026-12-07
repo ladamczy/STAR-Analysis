@@ -44,6 +44,28 @@ enum RP_ID{ E1U, E1D, E2U, E2D, W1U, W1D, W2U, W2D, nRomanPots };
 enum SUSPECTED_PARTICLES{ K0S, Lambda, Kstar, Phi };
 string particleNicks[EXTENDED_PARTICLES::nParticlesExtended] = { "e", "pi", "K", "p" };
 
+struct pairInfo{
+    //track numbers in event (because of the way TTree works, their memory address might be duplicated)
+    int trackIndex1, trackIndex2;
+
+    //values characteristic for every pair
+    double chi2, mass, efficiency;
+
+    //kinematic variables to plot by
+    double pT, eta;
+};
+pairInfo make_pairInfo(int trackIndex1, int trackIndex2, double chi2, double mass, double efficiency, double pT, double eta){
+    pairInfo temp;
+    temp.trackIndex1 = trackIndex1;
+    temp.trackIndex2 = trackIndex2;
+    temp.chi2 = chi2;
+    temp.mass = mass;
+    temp.efficiency = efficiency;
+    temp.pT = pT;
+    temp.eta = eta;
+    return temp;
+}
+
 enum CHARGE{ positive = 0, negative = 1, nCharge = 2 };
 TFile* getNewestFile(std::string folder, std::string filename);
 StEfficiencyCorrector3D* getInitialisedEfficiencyCorrector(std::string folder, CHARGE charge, PARTICLES particle);
@@ -219,6 +241,46 @@ int main(int argc, char** argv){
     outsideprocessing.AddHistogram(TH1D("MKKChi2Close", ";m_{K^{+}K^{-}} [GeV/c^{2}];Number of pairs", 50, 0.99, 1.05));
     outsideprocessing.AddHistogram(TH1D("MKpiChi2Close", ";m_{K^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 50, 0.7, 1.1));
     outsideprocessing.AddHistogram(TH1D("MpiKChi2Close", ";m_{K^{-}#pi^{+}} [GeV/c^{2}];Number of pairs", 50, 0.7, 1.1));
+    //mass histograms (left all tracks) (signal, but only events with duplicates)
+    outsideprocessing.AddHistogram(TH1D("MKpiChi2OnlyEventsWithConflictingTracks", "K^{+}#pi^{-} pair, only events with conflicting tracks;m_{K^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 200, 0.5, 2.0));
+    outsideprocessing.AddHistogram(TH1D("MpiKChi2OnlyEventsWithConflictingTracks", "K^{-}#pi^{+} pair, only events with conflicting tracks;m_{K^{-}#pi^{+}} [GeV/c^{2}];Number of pairs", 200, 0.5, 2.0));
+    outsideprocessing.AddHistogram(TH1D("MppiChi2OnlyEventsWithConflictingTracks", "p^{+}#pi^{-} pair, only events with conflicting tracks;m_{p^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 500, 1.0, 2.5));
+    outsideprocessing.AddHistogram(TH1D("MpipChi2OnlyEventsWithConflictingTracks", "p^{-}#pi^{+} pair, only events with conflicting tracks;m_{p^{-}#pi^{+}} [GeV/c^{2}];Number of pairs", 500, 1.0, 2.5));
+    outsideprocessing.AddHistogram(TH1D("MKKChi2OnlyEventsWithConflictingTracks", "K^{+}K^{-} pair, only events with conflicting tracks;m_{K^{+}K^{-}} [GeV/c^{2}];Number of pairs", 50, 0.99, 1.05));
+    outsideprocessing.AddHistogram(TH1D("MpipiChi2OnlyEventsWithConflictingTracks", "#pi^{+}#pi^{-} pair, only events with conflicting tracks;m_{#pi^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 600, 0.2, 1.4));
+    outsideprocessing.AddHistogram(TH1D("MppChi2OnlyEventsWithConflictingTracks", "p^{+}p^{-} pair, only events with conflicting tracks;m_{p^{+}p^{-}} [GeV/c^{2}];Number of pairs", 500, 1.5, 3.5));
+    //mass histograms (left all tracks) (signal, but only events without duplicates)
+    outsideprocessing.AddHistogram(TH1D("MKpiChi2OnlyEventsWithoutConflictingTracks", "K^{+}#pi^{-} pair, only events without conflicting tracks;m_{K^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 200, 0.5, 2.0));
+    outsideprocessing.AddHistogram(TH1D("MpiKChi2OnlyEventsWithoutConflictingTracks", "K^{-}#pi^{+} pair, only events without conflicting tracks;m_{K^{-}#pi^{+}} [GeV/c^{2}];Number of pairs", 200, 0.5, 2.0));
+    outsideprocessing.AddHistogram(TH1D("MppiChi2OnlyEventsWithoutConflictingTracks", "p^{+}#pi^{-} pair, only events without conflicting tracks;m_{p^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 500, 1.0, 2.5));
+    outsideprocessing.AddHistogram(TH1D("MpipChi2OnlyEventsWithoutConflictingTracks", "p^{-}#pi^{+} pair, only events without conflicting tracks;m_{p^{-}#pi^{+}} [GeV/c^{2}];Number of pairs", 500, 1.0, 2.5));
+    outsideprocessing.AddHistogram(TH1D("MKKChi2OnlyEventsWithoutConflictingTracks", "K^{+}K^{-} pair, only events without conflicting tracks;m_{K^{+}K^{-}} [GeV/c^{2}];Number of pairs", 50, 0.99, 1.05));
+    outsideprocessing.AddHistogram(TH1D("MpipiChi2OnlyEventsWithoutConflictingTracks", "#pi^{+}#pi^{-} pair, only events without conflicting tracks;m_{#pi^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 600, 0.2, 1.4));
+    outsideprocessing.AddHistogram(TH1D("MppChi2OnlyEventsWithoutConflictingTracks", "p^{+}p^{-} pair, only events without conflicting tracks;m_{p^{+}p^{-}} [GeV/c^{2}];Number of pairs", 500, 1.5, 3.5));
+    //mass histograms (left only tracks with the lowest chi2) (signal)
+    outsideprocessing.AddHistogram(TH1D("MKpiChi2LowestChi2", "K^{+}#pi^{-} pair, lowest #chi^{2};m_{K^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 200, 0.5, 2.0));
+    outsideprocessing.AddHistogram(TH1D("MpiKChi2LowestChi2", "K^{-}#pi^{+} pair, lowest #chi^{2};m_{K^{-}#pi^{+}} [GeV/c^{2}];Number of pairs", 200, 0.5, 2.0));
+    outsideprocessing.AddHistogram(TH1D("MppiChi2LowestChi2", "p^{+}#pi^{-} pair, lowest #chi^{2};m_{p^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 500, 1.0, 2.5));
+    outsideprocessing.AddHistogram(TH1D("MpipChi2LowestChi2", "p^{-}#pi^{+} pair, lowest #chi^{2};m_{p^{-}#pi^{+}} [GeV/c^{2}];Number of pairs", 500, 1.0, 2.5));
+    outsideprocessing.AddHistogram(TH1D("MKKChi2LowestChi2", "K^{+}K^{-} pair, lowest #chi^{2};m_{K^{+}K^{-}} [GeV/c^{2}];Number of pairs", 50, 0.99, 1.05));
+    outsideprocessing.AddHistogram(TH1D("MpipiChi2LowestChi2", "#pi^{+}#pi^{-} pair, lowest #chi^{2};m_{#pi^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 600, 0.2, 1.4));
+    outsideprocessing.AddHistogram(TH1D("MppChi2LowestChi2", "p^{+}p^{-} pair, lowest #chi^{2};m_{p^{+}p^{-}} [GeV/c^{2}];Number of pairs", 500, 1.5, 3.5));
+    //mass histograms (left only tracks with the lowest chi2) (signal, but only events with duplicates)
+    outsideprocessing.AddHistogram(TH1D("MKpiChi2OnlyEventsWithConflictingTracksLowestChi2", "K^{+}#pi^{-} pair, only events with conflicting tracks and lowest #chi^{2};m_{K^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 200, 0.5, 2.0));
+    outsideprocessing.AddHistogram(TH1D("MpiKChi2OnlyEventsWithConflictingTracksLowestChi2", "K^{-}#pi^{+} pair, only events with conflicting tracks and lowest #chi^{2};m_{K^{-}#pi^{+}} [GeV/c^{2}];Number of pairs", 200, 0.5, 2.0));
+    outsideprocessing.AddHistogram(TH1D("MppiChi2OnlyEventsWithConflictingTracksLowestChi2", "p^{+}#pi^{-} pair, only events with conflicting tracks and lowest #chi^{2};m_{p^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 500, 1.0, 2.5));
+    outsideprocessing.AddHistogram(TH1D("MpipChi2OnlyEventsWithConflictingTracksLowestChi2", "p^{-}#pi^{+} pair, only events with conflicting tracks and lowest #chi^{2};m_{p^{-}#pi^{+}} [GeV/c^{2}];Number of pairs", 500, 1.0, 2.5));
+    outsideprocessing.AddHistogram(TH1D("MKKChi2OnlyEventsWithConflictingTracksLowestChi2", "K^{+}K^{-} pair, only events with conflicting tracks and lowest #chi^{2};m_{K^{+}K^{-}} [GeV/c^{2}];Number of pairs", 50, 0.99, 1.05));
+    outsideprocessing.AddHistogram(TH1D("MpipiChi2OnlyEventsWithConflictingTracksLowestChi2", "#pi^{+}#pi^{-} pair, only events with conflicting tracks and lowest #chi^{2};m_{#pi^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 600, 0.2, 1.4));
+    outsideprocessing.AddHistogram(TH1D("MppChi2OnlyEventsWithConflictingTracksLowestChi2", "p^{+}p^{-} pair, only events with conflicting tracks and lowest #chi^{2};m_{p^{+}p^{-}} [GeV/c^{2}];Number of pairs", 500, 1.5, 3.5));
+    //mass histograms (left only tracks with the lowest chi2) (signal, but only events without duplicates)
+    outsideprocessing.AddHistogram(TH1D("MKpiChi2OnlyEventsWithoutConflictingTracksLowestChi2", "K^{+}#pi^{-} pair, only events without conflicting tracks and lowest #chi^{2};m_{K^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 200, 0.5, 2.0));
+    outsideprocessing.AddHistogram(TH1D("MpiKChi2OnlyEventsWithoutConflictingTracksLowestChi2", "K^{-}#pi^{+} pair, only events without conflicting tracks and lowest #chi^{2};m_{K^{-}#pi^{+}} [GeV/c^{2}];Number of pairs", 200, 0.5, 2.0));
+    outsideprocessing.AddHistogram(TH1D("MppiChi2OnlyEventsWithoutConflictingTracksLowestChi2", "p^{+}#pi^{-} pair, only events without conflicting tracks and lowest #chi^{2};m_{p^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 500, 1.0, 2.5));
+    outsideprocessing.AddHistogram(TH1D("MpipChi2OnlyEventsWithoutConflictingTracksLowestChi2", "p^{-}#pi^{+} pair, only events without conflicting tracks and lowest #chi^{2};m_{p^{-}#pi^{+}} [GeV/c^{2}];Number of pairs", 500, 1.0, 2.5));
+    outsideprocessing.AddHistogram(TH1D("MKKChi2OnlyEventsWithoutConflictingTracksLowestChi2", "K^{+}K^{-} pair, only events without conflicting tracks and lowest #chi^{2};m_{K^{+}K^{-}} [GeV/c^{2}];Number of pairs", 50, 0.99, 1.05));
+    outsideprocessing.AddHistogram(TH1D("MpipiChi2OnlyEventsWithoutConflictingTracksLowestChi2", "#pi^{+}#pi^{-} pair, only events without conflicting tracks and lowest #chi^{2};m_{#pi^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 600, 0.2, 1.4));
+    outsideprocessing.AddHistogram(TH1D("MppChi2OnlyEventsWithoutConflictingTracksLowestChi2", "p^{+}p^{-} pair, only events without conflicting tracks and lowest #chi^{2};m_{p^{+}p^{-}} [GeV/c^{2}];Number of pairs", 500, 1.5, 3.5));
     //adding mass histograms grouped by category (signal)
     getCategoryHistograms(outsideprocessing, pairTab);
 
@@ -453,6 +515,12 @@ int main(int argc, char** argv){
             map_of_queue_of_previous_vector_Tracks_negative[temp_pair_no_underscores];
         }
 
+        //map of vectors for all interesting pairs
+        std::map<std::string, std::vector<pairInfo>> all_pairs_in_event;
+        for(auto&& pair_name:pairTab){
+            all_pairs_in_event[pair_name] = {};
+        }
+
         //positions of primary vertex from previous events
         std::deque<TVector3> queue_of_previous_PV_positions;
         //total central mass
@@ -598,6 +666,12 @@ int main(int argc, char** argv){
                         }
                     }
 
+                    //clearing vector of track pairs and resetting info about duplicates
+                    for(auto&& pair_name:pairTab){
+                        all_pairs_in_event[pair_name].clear();
+                    }
+
+                    //chi2 test
                     for(size_t pair_number = 0; pair_number<pairTabWithUnderscores.size(); pair_number++){
                         if(chi2Map[pairTabWithUnderscores[pair_number]]<9){
                             //getting all the indentificators out
@@ -615,6 +689,9 @@ int main(int argc, char** argv){
                             insideprocessing.Fill(("M"+temp_pair+"Chi2").c_str(), mass, 1./efficiency);
                             insideprocessing.Fill(("M"+temp_pair+"Chi2eta").c_str(), mass, eta, 1./efficiency);
                             insideprocessing.Fill(("M"+temp_pair+"Chi2pT").c_str(), mass, pT, 1./efficiency);
+
+                            //filling pairInfo vector to retrieve smallest chi2 pairs and check for duplicates
+                            all_pairs_in_event[temp_pair].push_back(make_pairInfo(i, j, chi2Map[pairTabWithUnderscores[pair_number]], mass, efficiency, pT, eta));
 
                             //calculating physics (specific)
                             //filling smaller ranges
@@ -693,6 +770,77 @@ int main(int argc, char** argv){
                     //end of innermost vector pair loop
                 }
             }
+
+            //operations on pairs
+            for(auto&& pair_name:pairTab){
+                //sorting ascending by chi2
+                std::sort(all_pairs_in_event[pair_name].begin(), all_pairs_in_event[pair_name].end(), [](pairInfo a, pairInfo b){return a.chi2<b.chi2;});
+
+                //go through the pairs and check if duplicate exists in this event
+                bool exists_duplicate_in_event = false;
+                for(size_t i = 0; i+1<all_pairs_in_event[pair_name].size(); i++){
+                    for(size_t j = i+1; j<all_pairs_in_event[pair_name].size(); j++){
+                        if(all_pairs_in_event[pair_name][i].trackIndex1==all_pairs_in_event[pair_name][j].trackIndex1||all_pairs_in_event[pair_name][i].trackIndex2==all_pairs_in_event[pair_name][j].trackIndex2){
+                            exists_duplicate_in_event = true;
+                            break;
+                        }
+                    }
+                    if(exists_duplicate_in_event){
+                        break;
+                    }
+                }
+
+                //go through pairs again and check if *given exact pair* is a duplicate
+                for(size_t i = 0; i+1<all_pairs_in_event[pair_name].size(); i++){
+                    //duplicate check for i-th entry
+                    bool is_duplicate = false;
+                    //we go from current back to 0th, because the first one obviously will be fine
+                    //and it's the next ones (with bigger chi2) sharing tracks that we need to throw out
+                    for(int j = i-1; j>=0; j--){
+                        if(all_pairs_in_event[pair_name][i].trackIndex1==all_pairs_in_event[pair_name][j].trackIndex1||all_pairs_in_event[pair_name][i].trackIndex2==all_pairs_in_event[pair_name][j].trackIndex2){
+                            is_duplicate = true;
+                            break;
+                        }
+                    }
+
+                    //filling lowest chi2 tracks (the only one without the "duplicate" flag amongst those sharing one of the tracks)
+                    //in order of having duplicate tracks in the event:
+                    // - doesn't matter
+                    // - exists a duplicate track
+                    // - doesn't exist a duplicate track
+                    if(!is_duplicate){
+                        insideprocessing.Fill(("M"+pair_name+"Chi2LowestChi2").c_str(), all_pairs_in_event[pair_name][i].mass, 1./all_pairs_in_event[pair_name][i].efficiency);
+                        if(exists_duplicate_in_event){
+                            insideprocessing.Fill(("M"+pair_name+"Chi2OnlyEventsWithConflictingTracksLowestChi2").c_str(), all_pairs_in_event[pair_name][i].mass, 1./all_pairs_in_event[pair_name][i].efficiency);
+                        } else{
+                            insideprocessing.Fill(("M"+pair_name+"Chi2OnlyEventsWithoutConflictingTracksLowestChi2").c_str(), all_pairs_in_event[pair_name][i].mass, 1./all_pairs_in_event[pair_name][i].efficiency);
+                        }
+                    }
+
+                    //filling all the tracks, no matter the chi2 score (and no matter the duplicate status, hence there is no "else" from previous "if" here)
+                    if(exists_duplicate_in_event){
+                        insideprocessing.Fill(("M"+pair_name+"Chi2OnlyEventsWithConflictingTracks").c_str(), all_pairs_in_event[pair_name][i].mass, 1./all_pairs_in_event[pair_name][i].efficiency);
+                    } else{
+                        insideprocessing.Fill(("M"+pair_name+"Chi2OnlyEventsWithoutConflictingTracks").c_str(), all_pairs_in_event[pair_name][i].mass, 1./all_pairs_in_event[pair_name][i].efficiency);
+                    }
+
+                }
+
+                //GUIDE TO FILLING:
+                //mass histograms (signal) NOT IN HERE
+                // "MKpiChi2"
+                //mass histograms (left all tracks) (signal, but only events with duplicates)
+                // "MKpiChi2OnlyEventsWithConflictingTracks"
+                //mass histograms (left all tracks) (signal, but only events without duplicates)
+                // "MKpiChi2OnlyEventsWithoutConflictingTracks"
+                //mass histograms (left only tracks with the lowest chi2) (signal)
+                // "MKpiChi2LowestChi2"
+                //mass histograms (left only tracks with the lowest chi2) (signal, but only events with duplicates)
+                // "MKpiChi2OnlyEventsWithConflictingTracksLowestChi2"
+                //mass histograms (left only tracks with the lowest chi2) (signal, but only events without duplicates)
+                // "MKpiChi2OnlyEventsWithoutConflictingTracksLowestChi2"
+            }
+
 
             //########## BACKGROUND EXTRACTION (SAME-SIGN) ###############
 
