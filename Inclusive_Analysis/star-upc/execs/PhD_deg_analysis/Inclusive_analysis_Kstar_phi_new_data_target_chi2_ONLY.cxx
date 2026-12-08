@@ -797,9 +797,6 @@ int main(int argc, char** argv){
                     }
                 }
 
-                if(all_pairs_in_event[pair_name].size()>0)
-                    printf("%s size: %d\n", pair_name.c_str(), all_pairs_in_event[pair_name].size());
-
                 //go through pairs again and check if *given exact pair* is a duplicate
                 for(size_t i = 0; i+1<all_pairs_in_event[pair_name].size(); i++){
                     //duplicate check for i-th entry
