@@ -642,6 +642,11 @@ int main(int argc, char** argv){
 
             //########## SIGNAL EXTRACTION ###############
 
+            //clearing vector of track pairs and resetting info about duplicates
+            for(auto&& pair_name:pairTab){
+                all_pairs_in_event[pair_name].clear();
+            }
+
             //loop through identified particles (signal)
             for(long unsigned int i = 0; i<vector_Track_positive.size(); i++){
                 for(long unsigned int j = 0; j<vector_Track_negative.size(); j++){
@@ -666,11 +671,6 @@ int main(int argc, char** argv){
                             tempPairName = particleNicks[pos]+"_"+particleNicks[neg];
                             chi2Map[tempPairName] = getChi2(vector_Track_positive[i], vector_Track_negative[j], pos, neg, sigmaMap[tempPairName]);
                         }
-                    }
-
-                    //clearing vector of track pairs and resetting info about duplicates
-                    for(auto&& pair_name:pairTab){
-                        all_pairs_in_event[pair_name].clear();
                     }
 
                     //chi2 test
@@ -796,6 +796,9 @@ int main(int argc, char** argv){
                         break;
                     }
                 }
+
+                if(all_pairs_in_event[pair_name].size()>0)
+                    printf("%s size: %d\n", pair_name.c_str(), all_pairs_in_event[pair_name].size());
 
                 //go through pairs again and check if *given exact pair* is a duplicate
                 for(size_t i = 0; i+1<all_pairs_in_event[pair_name].size(); i++){
