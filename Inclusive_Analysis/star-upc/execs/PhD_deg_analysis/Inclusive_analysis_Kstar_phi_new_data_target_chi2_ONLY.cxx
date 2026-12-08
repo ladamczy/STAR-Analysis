@@ -798,7 +798,7 @@ int main(int argc, char** argv){
                 }
 
                 //go through pairs again and check if *given exact pair* is a duplicate
-                for(size_t i = 0; i+1<all_pairs_in_event[pair_name].size(); i++){
+                for(size_t i = 0; i<all_pairs_in_event[pair_name].size(); i++){
                     //duplicate check for i-th entry
                     bool is_duplicate = false;
                     //we go from current back to 0th, because the first one obviously will be fine
