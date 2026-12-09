@@ -3,6 +3,7 @@
 
 void CheckN1(vector <bool *> vCuts,bool & condition, bool & conditionN1 )
 {
+    // Loop through all cut flags in the event analysis sequence
     for (int i = 0; i < vCuts.size(); i++ )
     {
      
@@ -17,33 +18,36 @@ void CheckN1(vector <bool *> vCuts,bool & condition, bool & conditionN1 )
 
 void FindProtons(bool isMC, StRPEvent *rpEvt, StUPCEvent *upcEvt, TLorentzVector & protonE, TLorentzVector & protonW)
 {
-   
-    if (isMC == 0 && rpEvt)  // Add null check)
+    // Reconstructs the 4-momenta of the forward-scattered East and West protons from Roman Pots (data) or truth kinematics (MC).
+    //new and old gives same results , not event a misplaced
+    if (isMC == 0)
     {
-            if (rpEvt->getNumberOfTracks() < 2) return;  // Add safety check
-            
-            StUPCRpsTrack *trk = rpEvt->getTrack(0);
-            StUPCRpsTrack *trk2 = rpEvt->getTrack(1);
-            
-            trk->setEvent(rpEvt);
-            trk2->setEvent(rpEvt);
-            if (!trk || !trk2) return;  // Add safety check
+        // REAL DATA: Extract the two Roman Pot tracks and assign them to East (branch < 2) and West (branch >= 2) stations.
+        StUPCRpsTrack *trk = rpEvt->getTrack(0);
+        StUPCRpsTrack *trk2 = rpEvt->getTrack(1);
+        trk->setEvent(rpEvt);
+        trk2->setEvent(rpEvt);
 
-            if (trk->branch() < 2)
-            {
-                protonE.SetPxPyPzE(ExclusiveK0K0::BEAM_ENERGY*trk->thetaRp(0), ExclusiveK0K0::BEAM_ENERGY*trk->thetaRp(1), -(ExclusiveK0K0::BEAM_ENERGY-ExclusiveK0K0::BEAM_ENERGY*trk->thetaRp(1)-ExclusiveK0K0::BEAM_ENERGY*trk->thetaRp(0)), ExclusiveK0K0::BEAM_ENERGY);
-                protonW.SetPxPyPzE(ExclusiveK0K0::BEAM_ENERGY*trk2->thetaRp(0), ExclusiveK0K0::BEAM_ENERGY*trk2->thetaRp(1),ExclusiveK0K0::BEAM_ENERGY-ExclusiveK0K0::BEAM_ENERGY*trk2->thetaRp(1)-ExclusiveK0K0::BEAM_ENERGY*trk2->thetaRp(0), ExclusiveK0K0::BEAM_ENERGY);    
-            }
+        // Map tracks to East (< 2) and West (>= 2) branches cleanly
+        StUPCRpsTrack *trkE = (trk->branch() < 2) ? trk : trk2;
+        StUPCRpsTrack *trkW = (trk->branch() < 2) ? trk2 : trk;
 
-            else if (trk2->branch() < 2)
-            {
-                protonE.SetPxPyPzE(ExclusiveK0K0::BEAM_ENERGY*trk2->thetaRp(0), ExclusiveK0K0::BEAM_ENERGY*trk2->thetaRp(1), -(ExclusiveK0K0::BEAM_ENERGY-ExclusiveK0K0::BEAM_ENERGY*trk2->thetaRp(1)-ExclusiveK0K0::BEAM_ENERGY*trk2->thetaRp(0)), ExclusiveK0K0::BEAM_ENERGY);
-                protonW.SetPxPyPzE(ExclusiveK0K0::BEAM_ENERGY*trk->thetaRp(0), ExclusiveK0K0::BEAM_ENERGY*trk->thetaRp(1), ExclusiveK0K0::BEAM_ENERGY-ExclusiveK0K0::BEAM_ENERGY*trk->thetaRp(1)-ExclusiveK0K0::BEAM_ENERGY*trk->thetaRp(0), ExclusiveK0K0::BEAM_ENERGY);    
-            }
+        // East Proton (Negative Z direction)
+        double pxE = ExclusiveK0K0::BEAM_ENERGY * trkE->thetaRp(0);
+        double pyE = ExclusiveK0K0::BEAM_ENERGY * trkE->thetaRp(1);
+        double pzE = -sqrt(pow(ExclusiveK0K0::BEAM_ENERGY, 2) - pow(pxE, 2) - pow(pyE, 2) - pow(ExclusiveK0K0::MASS_PROTON, 2));
+        protonE.SetPxPyPzE(pxE, pyE, pzE, ExclusiveK0K0::BEAM_ENERGY);
+
+        // West Proton (Positive Z direction)
+        double pxW = ExclusiveK0K0::BEAM_ENERGY * trkW->thetaRp(0);
+        double pyW = ExclusiveK0K0::BEAM_ENERGY * trkW->thetaRp(1);
+        double pzW = sqrt(pow(ExclusiveK0K0::BEAM_ENERGY, 2) - pow(pxW, 2) - pow(pyW, 2) - pow(ExclusiveK0K0::MASS_PROTON, 2));
+        protonW.SetPxPyPzE(pxW, pyW, pzW, ExclusiveK0K0::BEAM_ENERGY);
     }    
 
     else if (isMC == 1)
     {
+        // MONTE CARLO: Retrieve the primary generated protons (PDG 2212).
         vector <TParticle*> vProtons;
         TParticle* particle;
         
@@ -56,6 +60,8 @@ void FindProtons(bool isMC, StRPEvent *rpEvt, StUPCEvent *upcEvt, TLorentzVector
             }
         }
 
+        // Apply Gaussian smearing to true MC momenta to simulate detector resolution. 
+        // Transverse sigma = 33 MeV/c; Longitudinal sigma = 510 MeV/c.
         double sigma = 0.033;
         double sigmaz = 0.51;
         double px_reco1 = gRandom->Gaus(vProtons[0]->Px(), sigma);
@@ -68,6 +74,7 @@ void FindProtons(bool isMC, StRPEvent *rpEvt, StUPCEvent *upcEvt, TLorentzVector
         double pz_reco2 = gRandom->Gaus(vProtons[1]->Pz(), sigmaz);
         protonW.SetXYZM(px_reco2,py_reco2, pz_reco2, ExclusiveK0K0::MASS_PROTON);
         
+        // Assign smeared 4-momenta to East/West vectors based on the sign of the longitudinal momentum (pz).
         if (pz_reco1 < 0.0)
         {
             protonE.SetXYZM(px_reco1,py_reco1, pz_reco1, ExclusiveK0K0::MASS_PROTON);
@@ -86,11 +93,9 @@ void FindProtons(bool isMC, StRPEvent *rpEvt, StUPCEvent *upcEvt, TLorentzVector
    
 }
 
-
-
 void SeparateTracks(StUPCEvent *upcEvt, vector <StUPCTrack const*> &tracksWithTofHit, vector <StUPCTrack const*> &tracksWithoutTofHit, bool isMC, TH1D* HistNumWithTofTrakcs,TH1D* HistNumWithoutTofTrakcs)
 {
-
+    // 1. Sort tracks based on data type (Data vs MC)
     for (Int_t i = 0; i<upcEvt->getNumberOfTracks(); i++)
     {
 
@@ -105,7 +110,7 @@ void SeparateTracks(StUPCEvent *upcEvt, vector <StUPCTrack const*> &tracksWithTo
                 tracksWithoutTofHit.push_back(upcEvt->getTrack(i));
             }
         }
-
+        // 2. Fill multiplicity histograms (applying BBC cuts exclusively for MC)
         else if (isMC == 1)
         {
             if((upcEvt->getTrack(i)->getFlag(StUPCTrack::kTof)))  
@@ -124,7 +129,7 @@ void SeparateTracks(StUPCEvent *upcEvt, vector <StUPCTrack const*> &tracksWithTo
             
             Int_t BBCLEast = upcEvt->getBBCLargeEast();
             Int_t BBCLWest = upcEvt->getBBCLargeWest();
-
+            // MC specific cut: suppress background by requiring quiet BBCs
             if (tracksWithoutTofHit.size() >= 2 and BBCLWest <= 52 and BBCLEast <= 52.0)
             {
                 HistNumWithTofTrakcs->Fill(tracksWithTofHit.size());
@@ -134,12 +139,49 @@ void SeparateTracks(StUPCEvent *upcEvt, vector <StUPCTrack const*> &tracksWithTo
         }
         else
         {
-                    HistNumWithTofTrakcs->Fill(tracksWithTofHit.size());
-        HistNumWithoutTofTrakcs->Fill(tracksWithoutTofHit.size());
+            HistNumWithTofTrakcs->Fill(tracksWithTofHit.size());
+            HistNumWithoutTofTrakcs->Fill(tracksWithoutTofHit.size());
 
         }
 }
 
+ //NO kV0
+/*void SeparateTracks(StUPCEvent *upcEvt, vector <StUPCTrack const*> &tracksWithTofHit, vector <StUPCTrack const*> &tracksWithoutTofHit, bool isMC, TH1D* HistNumWithTofTrakcs,TH1D* HistNumWithoutTofTrakcs)
+{
+    // 1. Sort tracks purely based on detector-level TOF matching for BOTH Data and MC.
+    for (Int_t i = 0; i < upcEvt->getNumberOfTracks(); i++)
+    {
+        if (upcEvt->getTrack(i)->getFlag(StUPCTrack::kTof))  
+        {
+            tracksWithTofHit.push_back(upcEvt->getTrack(i));
+        } 
+        else
+        {
+            tracksWithoutTofHit.push_back(upcEvt->getTrack(i));
+        }
+    }
+
+    // 2. Fill multiplicity histograms (applying BBC cuts exclusively for MC)
+    if (isMC == 1)
+    {
+        Int_t BBCLEast = upcEvt->getBBCLargeEast();
+        Int_t BBCLWest = upcEvt->getBBCLargeWest();
+        
+        // MC specific cut: suppress background by requiring quiet BBCs
+        if (tracksWithoutTofHit.size() >= 2 && BBCLWest <= 52 && BBCLEast <= 52.0)
+        {
+            HistNumWithTofTrakcs->Fill(tracksWithTofHit.size());
+            HistNumWithoutTofTrakcs->Fill(tracksWithoutTofHit.size());
+        }
+    }
+    else
+    {
+        HistNumWithTofTrakcs->Fill(tracksWithTofHit.size());
+        HistNumWithoutTofTrakcs->Fill(tracksWithoutTofHit.size());
+    }
+}
+
+*/
 
 
 bool ValidNumberOfTofTracks(vector <int> vNums, vector <StUPCTrack const*>  tracksWithTofHit , vector <StUPCTrack const*>  tracksWithoutTofHit,vector<TH1D *>&HistPtPionWithTof,vector<TH1D *>&HistPtPionWithoutTof, vector<TH1D *>& HistEtaPionWithTof, vector<TH1D *> &HistEtaPionWithoutTof, vector<TH1D *>& HistNfitPionWithTof,vector<TH1D *>  &HistNfitPionWithoutTof  )
@@ -169,7 +211,7 @@ bool ValidNumberOfTofTracks(vector <int> vNums, vector <StUPCTrack const*>  trac
      if (isValidNumberOfTofMatchedTracks == true)
     {
       
-        int histInd = tracksWithTofHit.size()-2;
+        int histInd = std::min(static_cast<int>(tracksWithTofHit.size()) - 2, 3);
         for (int i = 0; i < tracksWithTofHit.size(); i++)
         {            
             HistPtPionWithTof[histInd]->Fill( tracksWithTofHit[i]->getPt());
@@ -187,7 +229,7 @@ bool ValidNumberOfTofTracks(vector <int> vNums, vector <StUPCTrack const*>  trac
     return isValidNumberOfTofMatchedTracks;
 }
 
-
+/* old one with segragation before quality cuts
 bool AreTofTracksGood(vector <StUPCTrack const*>  &tracksWithTofHit)
 {
     bool flag = true;
@@ -316,8 +358,22 @@ bool AreTofTracksGood(vector <StUPCTrack const*>  &tracksWithTofHit)
         return flag;
     }
 }
-
-
+*/
+bool AreTofTracksGood(vector <StUPCTrack const*>  &tracksWithTofHit)
+{
+    // Strict Policy: Evaluate all tracks. Reject event if ANY track fails quality cuts.
+    for (int i = 0; i < tracksWithTofHit.size(); i++)
+    {
+        StUPCTrack const* tempTrack = tracksWithTofHit[i];
+        if (abs(tempTrack->getEta()) > ExclusiveK0K0::PION_ETA || 
+            tempTrack->getPt() < ExclusiveK0K0::PION_PT || 
+            tempTrack->getNhitsFit() < ExclusiveK0K0::N_FIT)
+        {
+            return false; 
+        }
+    }
+    return true;
+}
 
 bool FindTracks( vector <StUPCTrack const*> &tracksWithTofHit, vector <StUPCTrack const*> &tracksWithoutTofHit, vector <StUPCTrack const*> &goodTracksWithoutTofHit)
 {
@@ -416,8 +472,6 @@ bool FindTracks( vector <StUPCTrack const*> &tracksWithTofHit, vector <StUPCTrac
 }
 
 
-
-
 void FillProtons(double protonSignsY, TH1D*HistProtonsSameSide, TH1D*HistProtonsOppositeSide, int iCutFlow)
 {
     if (protonSignsY >= 0.0)
@@ -430,10 +484,9 @@ void FillProtons(double protonSignsY, TH1D*HistProtonsSameSide, TH1D*HistProtons
     }
 }
 
-void GetBeamPar(StUPCEvent *upcEvt, double * beamPar, bool isMC)
+/*void GetBeamPar(StUPCEvent *upcEvt, double * beamPar, bool isMC)
 {
 
- 
     if (isMC == 0)
     {    
         beamPar[0] = upcEvt->getBeamXPosition();
@@ -450,6 +503,44 @@ void GetBeamPar(StUPCEvent *upcEvt, double * beamPar, bool isMC)
         beamPar[3] = 0.0;
     }
 
+}*/
+
+void GetBeamPar(StUPCEvent *upcEvt, double *beamPar, bool isMC, vector<vector<double>> &fillPositionData)
+{
+    if (isMC == 0)
+    {
+        beamPar[0] = upcEvt->getBeamXPosition();
+        beamPar[1] = upcEvt->getBeamYPosition();
+        beamPar[2] = upcEvt->getBeamXSlope();
+        beamPar[3] = upcEvt->getBeamYSlope();
+    }
+    else
+    {
+        beamPar[0] = 0.0;
+        beamPar[1] = 0.0;
+        beamPar[2] = 0.0;
+        beamPar[3] = 0.0;
+
+        if (fillPositionData.size() >= 9 && !fillPositionData[0].empty())
+        {
+            int nFillNumber = upcEvt->getFillNumber();
+            vector<double> mcBeam = GetBeamParameters(
+                nFillNumber,
+                fillPositionData[0], fillPositionData[1], fillPositionData[2],
+                fillPositionData[3], fillPositionData[4], fillPositionData[5],
+                fillPositionData[6], fillPositionData[7], fillPositionData[8]);
+
+            if (mcBeam.size() == 4 &&
+                !std::isnan(mcBeam[0]) && !std::isnan(mcBeam[1]) &&
+                !std::isnan(mcBeam[2]) && !std::isnan(mcBeam[3]))
+            {
+                beamPar[0] = mcBeam[0]; // x0 [cm]
+                beamPar[1] = mcBeam[1]; // y0 [cm]
+                beamPar[2] = mcBeam[2]; // dx/dz [rad]
+                beamPar[3] = mcBeam[3]; // dy/dz [rad]
+            }
+        }
+    }
 }
 
 bool FindProtonsAndPions(StUPCEvent *upcEvt, vector <StUPCTrack const*> &tracksWithTofHit,  vector <StUPCTrack const*> &goodTracksWithoutTofHit,vector <StUPCTrack const*> &  vFinalProtons, vector <StUPCTrack const*> & vFinalPions, double * beamPar)
@@ -494,12 +585,13 @@ bool FindProtonsAndPions(StUPCEvent *upcEvt, vector <StUPCTrack const*> &tracksW
 
         else if (vProtons2Sigma.size() == 3)
         {   
+            // the loop populating protonsPionSign and protonsNoPionSign
             if (vPions3Sigma.size() == 0) {flag = false; return flag;}
     
             double pionCharge = vPions3Sigma[0]->getCharge();
             vector <StUPCTrack const *> protonsPionSign;
             vector <StUPCTrack const *> protonsNoPionSign;
-            
+            // Populate the vectors first
             for (int i = 0; i < vProtons2Sigma.size(); i++)
             {
                 if (vProtons2Sigma[i]->getCharge() == pionCharge )
@@ -510,6 +602,11 @@ bool FindProtonsAndPions(StUPCEvent *upcEvt, vector <StUPCTrack const*> &tracksW
                 {
                     protonsNoPionSign.push_back(vProtons2Sigma[i]);
                 }
+            }
+
+            // Now check their sizes after they are populated
+            if (protonsPionSign.empty() || protonsNoPionSign.size() < 2) {
+                flag = false; return flag;
             }
 
             vector <StUPCTrack const *> protonsNoPionSignThatCanBeAlsoPion;
@@ -525,7 +622,7 @@ bool FindProtonsAndPions(StUPCEvent *upcEvt, vector <StUPCTrack const*> &tracksW
             if (protonsNoPionSignThatCanBeAlsoPion.size() == 0) {flag = false; return flag;}
             else if (protonsNoPionSignThatCanBeAlsoPion.size() == 1)
             {
-                if (protonsNoPionSign[0]->getPt() == protonsNoPionSignThatCanBeAlsoPion[0]->getPt())
+                if (protonsNoPionSign[0] == protonsNoPionSignThatCanBeAlsoPion[0])
                 {
                     vFinalPions.push_back(vPions3Sigma[0]);  vFinalPions.push_back(protonsNoPionSign[0]);
              
@@ -569,7 +666,8 @@ bool FindProtonsAndPions(StUPCEvent *upcEvt, vector <StUPCTrack const*> &tracksW
 
             else
             {
-                cout << "HEERERERER " <<endl;
+                flag = false;
+                return flag;
             }
         }
         
@@ -640,6 +738,10 @@ bool FindProtonsAndPions(StUPCEvent *upcEvt, vector <StUPCTrack const*> &tracksW
                     }
                 }
 
+                if (pionsProtonCharge.empty() || pionsNoProtonCharge.size() < 2) {
+                    flag = false; return flag;
+                }
+
                 TVector3 const tryVec(0,0,0);
                 StUPCV0 lVecKaonComb1a(pionsNoProtonCharge[0], vProtons2SigmaThatCanNotBeAlsoPion[0], ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PROTON, 1, 1, tryVec, beamPar,upcEvt->getMagneticField(), true);
                 StUPCV0 lVecKaonComb1b(pionsProtonCharge[0], pionsNoProtonCharge[1], ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PROTON, 1, 1, tryVec, beamPar,upcEvt->getMagneticField(), true);
@@ -666,9 +768,10 @@ bool FindProtonsAndPions(StUPCEvent *upcEvt, vector <StUPCTrack const*> &tracksW
                 }            
             }
 
-                   else
+            else
             {
-                cout << "HEERERERER " <<endl;
+                flag = false;
+                return flag; 
             }
 
         }
@@ -948,15 +1051,17 @@ bool FindProtonsAndPions(StUPCEvent *upcEvt, vector <StUPCTrack const*> &tracksW
                         auto minElementProton = std::min_element(massesProtons.begin(), massesProtons.end());
                         int minIndexProton = std::distance(massesProtons.begin(), minElementProton);
 
-                        if (massesProtons[minIndexProton] <massesPions[minIndexPion] )
+                        if (massesProtons[minIndexProton] < massesPions[minIndexPion] )
                         {
-                            vFinalPions.push_back(vOtherPions[minIndexPion]);
-                            vFinalProtons.push_back(otherPP);
+                            // Proton hypothesis is a better match
+                            vFinalPions.push_back(otherPP);
+                            vFinalProtons.push_back(vOtherProtons[minIndexProton]);
                         }
                         else
                         {
-                            vFinalPions.push_back(otherPP);
-                            vFinalProtons.push_back(vOtherProtons[minIndexProton]);
+                            // Pion hypothesis is a better match
+                            vFinalPions.push_back(vOtherPions[minIndexPion]);
+                            vFinalProtons.push_back(otherPP);
                         }
                      
                     }
@@ -1087,14 +1192,14 @@ bool FindProtonsAndPions(StUPCEvent *upcEvt, vector <StUPCTrack const*> &tracksW
                         if (vProtons2Sigma_NOTOF.size() == 0) {flag = false; return flag;} // brak śladów bez TOF kótre mogłybyb być pionami 
                         vector <StUPCTrack const *> vProtons2Sigma_NOTOF_GOODcharge;
                         
-                        for (int i = 0; i < vPions3Sigma_NOTOF.size(); i++)
+                        for (int i = 0; i < vProtons2Sigma_NOTOF.size(); i++)
                         {
-                            StUPCTrack const * track = vPions3Sigma_NOTOF[i];
+                            StUPCTrack const * track = vProtons2Sigma_NOTOF[i];
                             if (track->getCharge() != sumCharge )
                             {
                                 vProtons2Sigma_NOTOF_GOODcharge.push_back(track);
                             }
-                        }    
+                        } 
                         if (vProtons2Sigma_NOTOF_GOODcharge.size() == 0) {flag = false; return flag;}  // jeżeli brak pionów bez TOF mających dobry ładunek                   
 
                         vector <double> masses;
@@ -1172,6 +1277,10 @@ bool FindProtonsAndPions(StUPCEvent *upcEvt, vector <StUPCTrack const*> &tracksW
             else 
             {  
                 int charge = vProtons2SigmaThatCanBePions_TOF[0]->getCharge() + vProtons2SigmaThatCanBePions_TOF[1]->getCharge() + vProtons2SigmaThatCanBePions_TOF[2]->getCharge() ;
+                
+                if (abs(charge) == 3) {
+                    flag = false; return flag;
+                }
                 vector <StUPCTrack const *> vProtonsThatCanBePionsSameCharge; 
                 vector <StUPCTrack const *> vProtonsThatCanBePionsUniqeCharge; 
 
@@ -1271,6 +1380,7 @@ bool FindProtonsAndPions(StUPCEvent *upcEvt, vector <StUPCTrack const*> &tracksW
                             vProtons3Sigma_NOTOF_GOODcharge.push_back(vProtons2Sigma_NOTOF[i]);
                         }
                     }
+                    if (vProtons3Sigma_NOTOF_GOODcharge.empty()) return false;
 
                     for (int i = 0; i < vProtons3Sigma_NOTOF_GOODcharge.size(); i++)
                     {
@@ -1304,315 +1414,273 @@ bool FindProtonsAndPions(StUPCEvent *upcEvt, vector <StUPCTrack const*> &tracksW
 }
 
 
-
-bool  FindPions(  StUPCEvent *upcEvt, vector <StUPCTrack const*> &tracksWithTofHit, vector <StUPCTrack const*> &tracksWithoutTofHit, vector <StUPCTrack const*> &goodTracksWithoutTofHit,vector <StUPCTrack const*> &  vPosNegPionLeadingKaon, vector <StUPCTrack const*> & vPosNegPionSubLeadingKaon, double * beamPar)
+bool FindPions(
+    StUPCEvent* upcEvt,
+    std::vector<StUPCTrack const*>& tracksWithTofHit,
+    std::vector<StUPCTrack const*>& tracksWithoutTofHit,
+    std::vector<StUPCTrack const*>& goodTracksWithoutTofHit,
+    std::vector<StUPCTrack const*>& vPosNegPionLeadingKaon,
+    std::vector<StUPCTrack const*>& vPosNegPionSubLeadingKaon,
+    double* beamPar,
+    const CutConfig& config)
 {
-    bool flag = true;
-    vector <StUPCTrack const *> posPion;
-    vector <StUPCTrack const *> negPion;
+    // PURPOSE
+    // Reconstruct K0S K0S -> (pi+ pi-) (pi+ pi-) without allowing a
+    // topology-failing, close-to-mK pairing to hide a valid alternative.
+    //
+    // The selection order is identical for ALL TOF multiplicities:
+    //   1. Construct the allowed opposite-charge pion pairs.
+    //   2. Keep only pairs that pass their applicable topology cuts.
+    //   3. Combine two surviving pairs, requiring four DISTINCT tracks.
+    //   4. Choose the combination minimizing
+    //          (m1 - mK)^2 + (m2 - mK)^2.
+    //   5. Return its daughter pointers, ordered [positive, negative].
+    //
+    // Taking sqrt(score) would give exactly the same ranking. No mass
+    // window, missing-pT cut, or other event-level cut is applied here.
+    // The caller remains responsible for those cuts.
+    //
+    // IMPORTANT: config must be the SAME configuration used by the caller
+    // for its later cuts. Passing the active systematic variation here
+    // allows a loosened topology cut to recover candidates as intended.
+    // This is a reconstruction preselection: later topology cutflows and
+    // topology N-minus-one plots are conditional on it. An unbiased N-minus-one
+    // diagnostic needs a reconstruction run with the omitted cut disabled too.
 
-    if (tracksWithTofHit.size() == 5)
+    // A failed reconstruction always leaves both outputs empty, including
+    // when the caller reuses output vectors from a previous event.
+    vPosNegPionLeadingKaon.clear();
+    vPosNegPionSubLeadingKaon.clear();
+
+    // Keep this argument for compatibility with existing calls. Use ONLY
+    // goodTracksWithoutTofHit as the non-TOF input: FindTracks has already
+    // selected the complementary tracks by charge and track quality.
+    (void)tracksWithoutTofHit;
+
+    const std::size_t nTof = tracksWithTofHit.size();
+    if (!upcEvt || !beamPar || nTof < 2 || nTof > 5)
+        return false;
+
+    // The number of TOF tracks is part of the event category. Reject a
+    // malformed TOF list rather than silently changing that category by
+    // removing nulls, duplicate pointers, or non-pion charge values.
+    for (std::size_t i = 0; i < nTof; ++i)
     {
-        for (unsigned long int i = 0; i < tracksWithTofHit.size(); i++)
+        StUPCTrack const* track = tracksWithTofHit[i];
+        if (!track || (track->getCharge() != 1 && track->getCharge() != -1))
+            return false;
+        if (std::find(tracksWithTofHit.begin(), tracksWithTofHit.begin() + i,
+                      track) != tracksWithTofHit.begin() + i)
+            return false;
+    }
+
+    // For 2/3 TOF, make a clean, unique list of complementary tracks.
+    // Vector membership defines TOF status here, as in SeparateTracks.
+    // A track already in the TOF list cannot also be its own complement.
+    // For 4/5 TOF no non-TOF tracks are needed or considered.
+    std::vector<StUPCTrack const*> complementaryTracks;
+    if (nTof <= 3)
+    {
+        for (StUPCTrack const* track : goodTracksWithoutTofHit)
         {
-            if( tracksWithTofHit[i]->getCharge() == 1)
-            {
-                posPion.push_back(tracksWithTofHit[i]);
-            }
-            else if (tracksWithTofHit[i]->getCharge() == -1)
-            {
-                negPion.push_back(tracksWithTofHit[i]);
-            }
-        }  
-
-        vector  <StUPCTrack const *> vec3;
-        vector  <StUPCTrack const *> vec2; 
-
-        if (negPion.size() == 3) { vec3 = negPion; vec2 = posPion;}    
-        else {vec2 = negPion; vec3 = posPion;}    
-
-        vector <vector <int>> indices;
-        vector <double> masses;
-        vector <vector<StUPCTrack const *>> tracks5;
-        TVector3 const tryVec(0,0,0);
-
-        for (int i = 0; i < vec3.size(); i++)
-        {
-            for (int j = 0; j < vec3.size(); j++)
-            {
-                if (i!=j)
-                {
-                    vector <StUPCTrack const *> t;
-                    StUPCV0 *lVecKaonComb1 = new StUPCV0(vec3[i], vec2[0], ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar, upcEvt->getMagneticField(),  true);
-                    StUPCV0 *lVecKaonComb2 = new StUPCV0(vec3[j], vec2[1], ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar,upcEvt->getMagneticField(), true);
-                    double dcaDau1 = lVecKaonComb1->dcaDaughters();
-                    double dcaDau2 = lVecKaonComb2->dcaDaughters();
-                    double dcaBeam1 = lVecKaonComb1->DCABeamLine();
-                    double dcaBeam2 = lVecKaonComb2->DCABeamLine();
-
-                    double cos1 = lVecKaonComb1->pointingAngleHypo();
-                    double cos2 = lVecKaonComb2->pointingAngleHypo();
-                    double len1 = lVecKaonComb1->decayLengthHypo();
-                    double len2 = lVecKaonComb2->decayLengthHypo();
-
-                    if (dcaDau1 < 2.5 and dcaDau2 < 2.5 and dcaBeam1 < 2.5 and dcaBeam2 < 2.5  and (cos1>0.925 or len1 < 3.0) and  (cos2>0.925 or len2 < 3.0) )
-                    {
-                        double distMass = sqrt(pow((lVecKaonComb1->m()-ExclusiveK0K0::MASS_KAON), 2) + pow((lVecKaonComb2->m()-ExclusiveK0K0::MASS_KAON), 2));
-                        masses.push_back(distMass);
-                        t.push_back(vec3[i]);
-                        t.push_back(vec3[j]);
-                        tracks5.push_back(t);
-                    }
-                }
-            }
+            if (!track || (track->getCharge() != 1 && track->getCharge() != -1))
+                continue;
+            if (std::find(tracksWithTofHit.begin(), tracksWithTofHit.end(),
+                          track) != tracksWithTofHit.end())
+                continue;
+            if (std::find(complementaryTracks.begin(), complementaryTracks.end(),
+                          track) == complementaryTracks.end())
+                complementaryTracks.push_back(track);
         }
+    }
 
-        if (masses.size() == 0)
+    // Cache only the information needed to combine surviving kaons.
+    // Construct each StUPCV0 once; it stays on the stack. Keeping scalar
+    // results also avoids copying StUPCV0, whose copy constructor is private.
+    struct KaonCandidate
+    {
+        StUPCTrack const* positive;
+        StUPCTrack const* negative;
+        double massDistanceSquared;
+        double pt;
+    };
+    std::vector<KaonCandidate> twoTofCandidates; // TOF + TOF daughters
+    std::vector<KaonCandidate> oneTofCandidates; // TOF + non-TOF daughters
+    const TVector3 origin(0, 0, 0);
+
+    // Build and topology-test ONE possible kaon.
+    // nTofDaughters is the TOF content of this kaon, not the whole event.
+    const auto addCandidate = [&](StUPCTrack const* first,
+                                  StUPCTrack const* second,
+                                  int nTofDaughters)
+    {
+        if (first == second || first->getCharge() + second->getCharge() != 0)
+            return;
+
+        // Always construct in [pi+, pi-] order, matching the objects that
+        // the caller will reconstruct from the returned pointers.
+        StUPCTrack const* positive = first->getCharge() > 0 ? first : second;
+        StUPCTrack const* negative = first->getCharge() < 0 ? first : second;
+        StUPCV0 kaon(positive, negative,
+                     ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION,
+                     1, 1, origin, beamPar, upcEvt->getMagneticField(), true);
+
+        const double dcaDaughters = kaon.dcaDaughters();
+        const double dcaBeam = kaon.DCABeamLine();
+        // Despite its name, pointingAngleHypo() returns COS(angle).
+        const double cosPA = kaon.pointingAngleHypo();
+        const bool bothDaughtersHaveTof = nTofDaughters == 2;
+
+        // The names ending in "4" refer to the fully TOF-matched kaon
+        // cuts. They also apply to the two-TOF-daughter kaon in 3-TOF
+        // events and to both kaons in 5-TOF events.
+        const double dcaDaughtersCut = bothDaughtersHaveTof
+            ? config.dcaDaughters4 : config.dcaDaughters23;
+        const double dcaBeamCut = bothDaughtersHaveTof
+            ? config.dcaBeamline4 : config.dcaBeamline23;
+
+        // Reject non-finite reconstruction results explicitly. Inclusive
+        // <= / >= boundaries match EventAnalyzer and EfficiencyCorrection.
+        if (!std::isfinite(dcaDaughters) || !std::isfinite(dcaBeam) ||
+            !std::isfinite(cosPA) ||
+            !(dcaDaughters <= dcaDaughtersCut) || !(dcaBeam <= dcaBeamCut))
+            return;
+
+        if (bothDaughtersHaveTof)
         {
-            flag = false;
-            return flag;
+            // Two TOF daughters: a short decay OR good pointing is enough.
+            // Nominal values: decay length <= 3 cm OR cosine >= 0.925.
+            const double decayLength = kaon.decayLengthHypo();
+            if (!std::isfinite(decayLength) ||
+                !(decayLength <= config.decayLength || cosPA >= config.cosPA))
+                return;
         }
-           
-        auto minElement = std::min_element(masses.begin(), masses.end());
-        int minIndex = std::distance(masses.begin(), minElement);
-
-        vector <StUPCTrack const *> d = tracks5[minIndex];
-        StUPCV0 kaon1(d[0], vec2[0],ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar, upcEvt->getMagneticField(),  true);                
-        StUPCV0 kaon2(d[1], vec2[1],ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar, upcEvt->getMagneticField(),  true);   
-        
-        if (kaon1.pt() > kaon2.pt())
-        {
-            vPosNegPionLeadingKaon.push_back(d[0]); vPosNegPionLeadingKaon.push_back(vec2[0]);
-            vPosNegPionSubLeadingKaon.push_back(d[1]); vPosNegPionSubLeadingKaon.push_back(vec2[1]);
-        }
-
         else
         {
-            vPosNegPionSubLeadingKaon.push_back(d[0]); vPosNegPionSubLeadingKaon.push_back(vec2[0]);
-            vPosNegPionLeadingKaon.push_back(d[1]); vPosNegPionLeadingKaon.push_back(vec2[1]);
-        }
-    }
-
-    else if (tracksWithTofHit.size() == 4)
-    {
-        double distSumSquaredComb1, distSumSquaredComb2;
-        for (unsigned long int i = 0; i < tracksWithTofHit.size(); i++)
-        {
-            if( tracksWithTofHit[i]->getCharge() == 1)
-            {
-                posPion.push_back(tracksWithTofHit[i]);
-            }
-            else if (tracksWithTofHit[i]->getCharge() == -1)
-            {
-                negPion.push_back(tracksWithTofHit[i]);
-            }
+            // One TOF daughter: require the tighter pointing cosine.
+            // There is NO short-decay exception for this category.
+            // Nominal value: cosine >= 0.95.
+            if (!(cosPA >= config.cosPA23))
+                return;
         }
 
-        TVector3 const tryVec(0,0,0);
-        StUPCV0 lVecKaonComb1a(posPion[0], negPion[0], ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar, upcEvt->getMagneticField(),true);
-        StUPCV0 lVecKaonComb1b(posPion[1], negPion[1], ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar,upcEvt->getMagneticField(), true);
-        StUPCV0 lVecKaonComb2a(posPion[0], negPion[1], ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar,upcEvt->getMagneticField(), true);
-        StUPCV0 lVecKaonComb2b(posPion[1], negPion[0], ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar,upcEvt->getMagneticField(), true);
-    
-        distSumSquaredComb1 = sqrt(pow((lVecKaonComb1a.m()-ExclusiveK0K0::MASS_KAON), 2) + pow((lVecKaonComb1b.m()-ExclusiveK0K0::MASS_KAON), 2));
-        distSumSquaredComb2 = sqrt(pow((lVecKaonComb2a.m()-ExclusiveK0K0::MASS_KAON), 2) + pow((lVecKaonComb2b.m()-ExclusiveK0K0::MASS_KAON), 2));
+        // Only topology-passing pairs enter mass ranking. There is no
+        // preference for a mass until after the topology decision above.
+        const double mass = kaon.m();
+        const double pt = kaon.pt();
+        if (!std::isfinite(mass) || !std::isfinite(pt))
+            return;
+        const double deltaMass = mass - ExclusiveK0K0::MASS_KAON;
+        const double massDistanceSquared = deltaMass * deltaMass;
+        if (!std::isfinite(massDistanceSquared))
+            return;
 
-        if (distSumSquaredComb1 < distSumSquaredComb2)
-        {
-            if (lVecKaonComb1a.pt() > lVecKaonComb1b.pt())
-            {
-                vPosNegPionLeadingKaon.push_back(posPion[0]);
-                vPosNegPionLeadingKaon.push_back(negPion[0]);
-                vPosNegPionSubLeadingKaon.push_back(posPion[1]);
-                vPosNegPionSubLeadingKaon.push_back(negPion[1]);
-            }
-            else
-            {
-                vPosNegPionLeadingKaon.push_back(posPion[1]);
-                vPosNegPionLeadingKaon.push_back(negPion[1]);
-                vPosNegPionSubLeadingKaon.push_back(posPion[0]);
-                vPosNegPionSubLeadingKaon.push_back(negPion[0]);
-            }
-        }
-
+        const KaonCandidate candidate = {positive, negative, massDistanceSquared, pt};
+        if (bothDaughtersHaveTof)
+            twoTofCandidates.push_back(candidate);
         else
-        {
-            if (lVecKaonComb2a.pt() > lVecKaonComb2b.pt())
-            {
-                vPosNegPionLeadingKaon.push_back(posPion[0]);
-                vPosNegPionLeadingKaon.push_back(negPion[1]);
-                vPosNegPionSubLeadingKaon.push_back(posPion[1]);
-                vPosNegPionSubLeadingKaon.push_back(negPion[0]);
-            }
-            else
-            {
-                vPosNegPionLeadingKaon.push_back(posPion[1]);
-                vPosNegPionLeadingKaon.push_back(negPion[0]);
-                vPosNegPionSubLeadingKaon.push_back(posPion[0]);
-                vPosNegPionSubLeadingKaon.push_back(negPion[1]);
-            }
-        }
-    }
+            oneTofCandidates.push_back(candidate);
+    };
 
-    else if (tracksWithTofHit.size() == 3)
+    // Allowed daughter compositions, preserving the original analysis:
+    //
+    //   Event TOF count    Kaon 1 daughters    Kaon 2 daughters
+    //          5              TOF + TOF         TOF + TOF
+    //          4              TOF + TOF         TOF + TOF
+    //          3              TOF + TOF         TOF + non-TOF
+    //          2              TOF + non-TOF     TOF + non-TOF
+    //
+    // Thus 5-TOF selects four of the five tracks; 2/3/4-TOF uses every
+    // supplied TOF track. A (TOF+TOF, non-TOF+non-TOF) combination is NOT
+    // introduced in the 2-TOF sample.
+    if (nTof >= 3)
     {
-        int complementaryCharge = goodTracksWithoutTofHit[0]->getCharge();
-        int sumTofCharge = tracksWithTofHit[0]->getCharge() + tracksWithTofHit[1]->getCharge() + tracksWithTofHit[2]->getCharge();
-
-        vector <StUPCTrack const *> twoFoundTracks;
-        vector <StUPCTrack const *> oneFoundTrack;
-
-        for (int i = 0; i < tracksWithTofHit.size(); i++)
-        {
-            if (tracksWithTofHit[i]->getCharge() == complementaryCharge)
-            {
-                oneFoundTrack.push_back(tracksWithTofHit[i]);
-            }
-            
-            else
-            {
-                twoFoundTracks.push_back(tracksWithTofHit[i]);
-            }
-        }
-
-        vector <double> dist1;
-        vector <double> dist2;
-        TVector3 const tryVec(0,0,0);
-
-        for (int i = 0; i < goodTracksWithoutTofHit.size(); i++)
-        {
-            StUPCTrack const* tempTrack =  goodTracksWithoutTofHit[i];
-            StUPCV0 lVecKaonComb1a(twoFoundTracks[0], oneFoundTrack[0],ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar, upcEvt->getMagneticField(),  true);
-            StUPCV0 lVecKaonComb1b(twoFoundTracks[1], tempTrack,ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar, upcEvt->getMagneticField(),  true); 
-           
-            StUPCV0 lVecKaonComb2a(twoFoundTracks[1], oneFoundTrack[0],ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar, upcEvt->getMagneticField(),  true);
-            StUPCV0 lVecKaonComb2b(twoFoundTracks[0], tempTrack,ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar, upcEvt->getMagneticField(),  true); 
-                  
-            double massDist1 = sqrt(pow((lVecKaonComb1a.m()-ExclusiveK0K0::MASS_KAON),2) + pow((lVecKaonComb1b.m()-ExclusiveK0K0::MASS_KAON),2));   
-            double massDist2 = sqrt(pow((lVecKaonComb2a.m()-ExclusiveK0K0::MASS_KAON),2) + pow((lVecKaonComb2b.m()-ExclusiveK0K0::MASS_KAON),2));   
-            dist1.push_back(massDist1);
-            dist2.push_back(massDist2);   
-        } 
-
-        auto minElement1 = std::min_element(dist1.begin(), dist1.end());
-        int minIndex1 = std::distance(dist1.begin(), minElement1);
-
-        auto minElement2 = std::min_element(dist2.begin(), dist2.end());
-        int minIndex2 = std::distance(dist2.begin(), minElement2);
-
-        if (dist1[minIndex1] < dist2[minIndex2])
-        {
-            vPosNegPionLeadingKaon.push_back(twoFoundTracks[0]); vPosNegPionLeadingKaon.push_back(oneFoundTrack[0]);
-            vPosNegPionSubLeadingKaon.push_back(twoFoundTracks[1]); vPosNegPionSubLeadingKaon.push_back(goodTracksWithoutTofHit[minIndex1]);
-        }
-
-        else
-        {
-            vPosNegPionLeadingKaon.push_back(twoFoundTracks[1]); vPosNegPionLeadingKaon.push_back(oneFoundTrack[0]);
-            vPosNegPionSubLeadingKaon.push_back(twoFoundTracks[0]); vPosNegPionSubLeadingKaon.push_back(goodTracksWithoutTofHit[minIndex2]);
-        }
+        for (std::size_t i = 0; i < nTof; ++i)
+            for (std::size_t j = i + 1; j < nTof; ++j)
+                addCandidate(tracksWithTofHit[i], tracksWithTofHit[j], 2);
     }
-
-    else if (tracksWithTofHit.size() == 2)
+    if (nTof <= 3)
     {
-        int sumCharge = tracksWithTofHit[0]->getCharge() + tracksWithTofHit[1]->getCharge();
-        if (sumCharge == 0)
-        {    
-            vector <StUPCTrack const *> firstGoodTracksWithoutTofHit; vector <StUPCTrack const *> secondGoodTracksWithoutTofHit;
-            for (int i = 0; i < goodTracksWithoutTofHit.size(); i++)
-            {
-                if (goodTracksWithoutTofHit[i]->getCharge() == -1*tracksWithTofHit[0]->getCharge())
-                {
-                    firstGoodTracksWithoutTofHit.push_back(goodTracksWithoutTofHit[i]);
-                }
-                else
-                {
-                    secondGoodTracksWithoutTofHit.push_back(goodTracksWithoutTofHit[i]);
-                }
-            }
-
-
-            vector <double> dist1; vector <double> dist2; TVector3 const tryVec(0,0,0);
-            vector <double> pt1; vector <double> pt2;
-            for (int i = 0; i < firstGoodTracksWithoutTofHit.size(); i++) 
-            {
-                StUPCV0 lVecKaonComb1(tracksWithTofHit[0], firstGoodTracksWithoutTofHit[i],ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar, upcEvt->getMagneticField(),  true); 
-                double massDist = pow((lVecKaonComb1.m()-ExclusiveK0K0::MASS_KAON),2);
-                dist1.push_back(massDist);
-                pt1.push_back(lVecKaonComb1.pt());
-            }
-
-            for (int i = 0; i < secondGoodTracksWithoutTofHit.size(); i++)
-            {
-                StUPCV0 lVecKaonComb2(tracksWithTofHit[1], secondGoodTracksWithoutTofHit[i],ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar, upcEvt->getMagneticField(),  true); 
-                double massDist = pow((lVecKaonComb2.m()-ExclusiveK0K0::MASS_KAON),2);
-                dist2.push_back(massDist);
-                pt2.push_back(lVecKaonComb2.pt());
-            }
-
-            auto minElement1 = std::min_element(dist1.begin(), dist1.end());
-            int minIndex1 = std::distance(dist1.begin(), minElement1);
-
-            auto minElement2 = std::min_element(dist2.begin(), dist2.end());
-            int minIndex2 = std::distance(dist2.begin(), minElement2);     
-
-            double pt1Max = pt1[minIndex1]; double pt2Max = pt2[minIndex2];
-            
-            if (pt1Max >= pt2Max)
-            {
-                vPosNegPionLeadingKaon.push_back(tracksWithTofHit[0]);  vPosNegPionLeadingKaon.push_back(firstGoodTracksWithoutTofHit[minIndex1]);
-                vPosNegPionSubLeadingKaon.push_back(tracksWithTofHit[1]); vPosNegPionSubLeadingKaon.push_back(secondGoodTracksWithoutTofHit[minIndex2]);
-            }
-
-            else
-            {
-                vPosNegPionSubLeadingKaon.push_back(tracksWithTofHit[0]);  vPosNegPionSubLeadingKaon.push_back(firstGoodTracksWithoutTofHit[minIndex1]);
-                vPosNegPionLeadingKaon.push_back(tracksWithTofHit[1]); vPosNegPionLeadingKaon.push_back(secondGoodTracksWithoutTofHit[minIndex2]);
-            }
-       }
-
-        if (sumCharge == 2 or sumCharge == -2)
-        {
-            vector <double> dist;
-            vector <vector <int>> ind; 
-            vector <vector <double>> pt; 
-            TVector3 const tryVec(0,0,0);
-            for (int i = 0 ; i < goodTracksWithoutTofHit.size(); i++)
-            {
-                for (int j = 0; j < goodTracksWithoutTofHit.size(); j++)
-                {
-                    if (i!=j)
-                    {
-                        StUPCV0 lVecKaonComb1(tracksWithTofHit[0], goodTracksWithoutTofHit[i],ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar, upcEvt->getMagneticField(),  true); 
-                        StUPCV0 lVecKaonComb2(tracksWithTofHit[1], goodTracksWithoutTofHit[j],ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar, upcEvt->getMagneticField(),  true); 
-                        double massDist = sqrt(pow((lVecKaonComb1.m()-ExclusiveK0K0::MASS_KAON),2) + pow((lVecKaonComb2.m()-ExclusiveK0K0::MASS_KAON),2));   
-                        dist.push_back(massDist);
-                        vector <int> in; in.push_back(i); in.push_back(j);
-                        vector <double> p; p.push_back(lVecKaonComb1.pt()); p.push_back(lVecKaonComb2.pt());
-                        ind.push_back(in);
-                        pt.push_back(p);
-                    }
-                }
-            }
-            auto minElement = std::min_element(dist.begin(), dist.end());
-            int minIndex = std::distance(dist.begin(), minElement);
-            int iMin = ind[minIndex][0]; int jMin = ind[minIndex][1];
-            double pt1Max = pt[minIndex][0]; double pt2Max = pt[minIndex][1];
-
-            if (pt1Max >= pt2Max)
-            {
-                vPosNegPionLeadingKaon.push_back(tracksWithTofHit[0]);  vPosNegPionLeadingKaon.push_back(goodTracksWithoutTofHit[iMin]);
-                vPosNegPionSubLeadingKaon.push_back(tracksWithTofHit[1]); vPosNegPionSubLeadingKaon.push_back(goodTracksWithoutTofHit[jMin]);         
-            }
-
-            else
-            {
-                vPosNegPionSubLeadingKaon.push_back(tracksWithTofHit[0]);  vPosNegPionSubLeadingKaon.push_back(goodTracksWithoutTofHit[iMin]);
-                vPosNegPionLeadingKaon.push_back(tracksWithTofHit[1]); vPosNegPionLeadingKaon.push_back(goodTracksWithoutTofHit[jMin]);
-            }
-        }
+        for (StUPCTrack const* tofTrack : tracksWithTofHit)
+            for (StUPCTrack const* nonTofTrack : complementaryTracks)
+                addCandidate(tofTrack, nonTofTrack, 1);
     }
-    return flag;
+
+    bool found = false;
+    double bestScore = std::numeric_limits<double>::infinity();
+    KaonCandidate bestFirst = {nullptr, nullptr, 0.0, 0.0};
+    KaonCandidate bestSecond = {nullptr, nullptr, 0.0, 0.0};
+
+    // Both candidates have ALREADY passed topology. Now require disjoint
+    // daughters, then compare their combined squared mass distance.
+    // With [positive, negative] ordering, checking the two positive pointers
+    // and the two negative pointers suffices to exclude any shared track.
+    const auto considerCombination = [&](const KaonCandidate& first,
+                                         const KaonCandidate& second)
+    {
+        if (first.positive == second.positive || first.negative == second.negative)
+            return;
+        const double score = first.massDistanceSquared + second.massDistanceSquared;
+        if (!std::isfinite(score))
+            return;
+
+        // Strict < retains the first encountered combination on an exact
+        // tie. This is deterministic for a fixed input track ordering.
+        if (!found || score < bestScore)
+        {
+            found = true;
+            bestScore = score;
+            bestFirst = first;
+            bestSecond = second;
+        }
+    };
+
+    if (nTof >= 4)
+    {
+        // 4/5 TOF: try every unordered pair of fully matched kaons.
+        // Disjoint daughters enforce the required two pi+ and two pi-.
+        for (std::size_t i = 0; i < twoTofCandidates.size(); ++i)
+            for (std::size_t j = i + 1; j < twoTofCandidates.size(); ++j)
+                considerCombination(twoTofCandidates[i], twoTofCandidates[j]);
+    }
+    else if (nTof == 3)
+    {
+        // 3 TOF: one fully matched kaon and one partially matched kaon.
+        // Disjointness ensures all three TOF tracks are used exactly once.
+        // This includes BOTH possible pairings and every allowed complement.
+        for (const KaonCandidate& fullyMatched : twoTofCandidates)
+            for (const KaonCandidate& partiallyMatched : oneTofCandidates)
+                considerCombination(fullyMatched, partiallyMatched);
+    }
+    else
+    {
+        // 2 TOF: each kaon must contain one TOF track. This single search
+        // handles both same-sign and opposite-sign TOF inputs. Disjointness
+        // prevents reusing either a TOF track or a non-TOF complement.
+        for (std::size_t i = 0; i < oneTofCandidates.size(); ++i)
+            for (std::size_t j = i + 1; j < oneTofCandidates.size(); ++j)
+                considerCombination(oneTofCandidates[i], oneTofCandidates[j]);
+    }
+
+    // Every combination may have failed topology or shared a track.
+    // Never index an empty candidate vector or return a partial solution.
+    if (!found)
+        return false;
+
+    // Preserve the caller's existing meaning of the output names:
+    //   * 3 TOF: "leading" is the TWO-TOF-daughter kaon, even if its pT is
+    //     smaller. Later event-level cuts rely on this TOF-based convention.
+    //     bestFirst is already the fully matched kaon in this branch.
+    //   * 2/4/5 TOF: both kaons have equal TOF content, so "leading" is
+    //     the larger-pT kaon. On equal pT, retain their enumeration order.
+    if (nTof != 3 && bestSecond.pt > bestFirst.pt)
+        std::swap(bestFirst, bestSecond);
+
+    // Each successful output has exactly two daughters in [pi+, pi-] order.
+    // The function returns pointers to existing tracks and owns no tracks.
+    vPosNegPionLeadingKaon = {bestFirst.positive, bestFirst.negative};
+    vPosNegPionSubLeadingKaon = {bestSecond.positive, bestSecond.negative};
+    return true;
 }
 
 
@@ -1629,14 +1697,12 @@ bool CheckPtMiss(StUPCV0 &leadingKaon, StUPCV0 &subLeadingKaon, TLorentzVector p
     return flag;
 }
 
-bool CheckNumberOfClusters(  StUPCEvent *upcEvt, vector <StUPCTrack const*> &tracksWithTofHit, int &  totalCluster)
+bool CheckNumberOfClusters(StUPCEvent *upcEvt, vector<StUPCTrack const*> &tracksWithTofHit, int &totalCluster)
 {
- 
     Int_t nTofHits = upcEvt->getNumberOfHits();           
-    vector <Int_t> vTray;
-    vector <Int_t> vTrayUniqueVector;
-    vector <Int_t> vTrayUniqueSet;
-    vector <Int_t> vMmodule;
+    vector<Int_t> vTray;
+    vector<Int_t> vTrayUniqueVector;
+    vector<Int_t> vMmodule;
     
     for (Int_t i = 0; i < nTofHits; i++)
     {
@@ -1648,82 +1714,58 @@ bool CheckNumberOfClusters(  StUPCEvent *upcEvt, vector <StUPCTrack const*> &tra
     sort(vTrayUniqueVector.begin(), vTrayUniqueVector.end());   
     auto last = unique(vTrayUniqueVector.begin(), vTrayUniqueVector.end());   
     vTrayUniqueVector.erase(last, vTrayUniqueVector.end()); 
-    
 
-    vector <vector <Int_t>> vModuleUniqueTray;
+    vector<vector<Int_t>> vModuleUniqueTray;
     for (int i = 0; i < vTrayUniqueVector.size(); i++)
     {
-        vector <Int_t> vModuleUnique;
+        vector<Int_t> vModuleUnique;
         for (int j = 0; j < nTofHits; j++)
         {
-            if (vTrayUniqueVector[i] == vTray[j] )
+            if (vTrayUniqueVector[i] == vTray[j])
             {
                 vModuleUnique.push_back(vMmodule[j]);
             }
         }
         vModuleUniqueTray.push_back(vModuleUnique);
-        vModuleUnique.clear();
     }
 
-    
-    for (int i  = 0; i < vModuleUniqueTray.size(); i++)
+    // Reset totalCluster to ensure no carry-over
+    totalCluster = 0; 
+
+    // Loop over each unique tray
+    for (int i = 0; i < vModuleUniqueTray.size(); i++)
     {
-        vector <Int_t> vec =  vModuleUniqueTray[i] ;  
+        vector<Int_t> vec = vModuleUniqueTray[i];  
+        if (vec.empty()) continue;
+
+        // Sort and deduplicate modules on this tray
         sort(vec.begin(), vec.end());   
-        auto last = unique(vec.begin(), vec.end());   
-        vec.erase(last, vec.end()); 
-    
-        if (vec.size() == 1)
-        {
-            totalCluster+=1;
-        
-        } 
+        auto lastMod = unique(vec.begin(), vec.end());   
+        vec.erase(lastMod, vec.end()); 
 
+        // A tray with at least one hit inherently has 1 cluster
+        int trayClusters = 1; 
         
-        for (int j = 0; j < vec.size()-1; j++)
+        // Iterate through the sorted, unique modules
+        for (size_t j = 1; j < vec.size(); j++)
         {
-            Int_t modNum = vec[j];
-            if (vec.size() == 1)
-            cout << vec.size() << endl;
-            int diff = 1;
-            int num = 0;
-            for (int z = j+1; z < vec.size(); z++)
+            // If the current module is not strictly adjacent to the previous one,
+            // it breaks the contiguous chain and forms a new cluster.
+            if (vec[j] != vec[j-1] + 1)
             {
-                if (modNum+diff == vec[z])
-                {
-                    num+=0;
-                    diff+=1;
-
-                    if (z == j+1)
-                    {
-                        num+=1;
-                    }
-                }
-
-                else if ( j == (vec.size()-2) and  vec[vec.size()-2]+1 != vec[vec.size()-1])
-                {
-                    num+=2; 
-                    continue;
-                }
-
-                else
-                {
-                    num+=1;
-                }
-
-                j+=(diff);
+                trayClusters++;
             }
-        
-            totalCluster+=num;
         }
-    
+        
+        totalCluster += trayClusters;
     }
 
+    // Apply the exclusivity cut threshold
     bool flag = 0;
-
-    if (totalCluster  <= 2*tracksWithTofHit.size() + 1)
+    if (totalCluster <= 2 * tracksWithTofHit.size() + 1)
     {
         flag = 1;
     }
+    
     return flag;
 }

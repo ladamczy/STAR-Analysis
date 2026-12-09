@@ -17,6 +17,8 @@ string MakeHistName(const char* base, const string& suffix) {
 
 int main(int argc, char** argv)  
 {
+    const bool primaryOnly = false;  // false: current analysis; true: primary only
+
     // argv[1] = input file list
     // argv[2] = output file
     // argv[3] = (optional) 0 = nominal only (default), 1 = all systematics
@@ -60,8 +62,8 @@ int main(int argc, char** argv)
     //if (upcEvt->getRunNumber() == 1) isMC = 1;
     cout << "Running on " << (isMC ? "MC" : "Real Data") << endl;
     cout << "Total entries: " << chain->GetEntries() << endl;
-    int nEntries = chain->GetEntries();
-    //int nEntries = 100000; // for testing
+    Long64_t nEntries = chain->GetEntries();
+    //Long64_t nEntries = 500000; // for testing
     if (nEntries < chain->GetEntries()){
          cout << " ⚠️ Running on low statistics, testing for :" << nEntries << " entries" << endl;
     }
@@ -69,7 +71,22 @@ int main(int argc, char** argv)
          cout << " ✅ Running on full statistics : " << nEntries << " entries" << endl;
     }
    
+    // Load fill-by-fill beamline table for MC (share/Run7PolarizationWithPosition.csv)
+    vector<vector<double>> fillPositionData;
+    if (isMC == 1) {
+        string csvPath = "share/Run7PolarizationWithPosition.csv";
+        if (gSystem->AccessPathName(csvPath.c_str()))
+            csvPath = "../share/Run7PolarizationWithPosition.csv";
 
+        fillPositionData = ReadFillPositionData(csvPath);
+        if (fillPositionData.empty() || fillPositionData[0].empty()) {
+            cerr << "⚠️ Warning: Failed to load MC beam parameters from " << csvPath
+                 << " — falling back to (0,0,0,0)!" << endl;
+        } else {
+            cout << "✅ Loaded MC fill beam parameters (" << fillPositionData[0].size()
+                 << " rows) from " << csvPath << endl;
+        }
+    }
     // =========================================================
     // N_TOF CONFIGURATION
     // Change this vector to select which TOF track multiplicities to analyse.
@@ -83,12 +100,11 @@ int main(int argc, char** argv)
 
     TFile *outfile = TFile::Open(argv[2], "recreate");
 
-    // Define the 22 edges for 21 bins
-    double edges[22];
-    edges[0] = 0.995; // Kinematic threshold
-    for (int i = 1; i < 22; ++i) {
-        edges[i] = 1.0 + (i - 1) * 0.1; 
-    }
+    double mK0 = 0.497611; // PDG K0_S mass in GeV/c^2
+    double threshold = 2.0 * mK0; // 0.995222 GeV/c^2
+    int nBins = 20; 
+    double maxMass = threshold + (nBins * 0.1); // 2.995222 GeV/c^2
+    double VzCut = 100.0; // cm
 
     // =========================================================
     // LOOP OVER SYSTEMATIC CONFIGURATIONS
@@ -142,7 +158,7 @@ int main(int argc, char** argv)
             HistDCABeamlineBefore.push_back(     new TH1D(MakeHistName(Form("histDCABeamlineBefore%d",i),sf).c_str(),"",25,0,5.0));
             HistDCADaughtersBefore.push_back(    new TH1D(MakeHistName(Form("histDCADaughtersBefore%d",i),sf).c_str(),"",25,0,5.0));
             HistCosBefore.push_back(             new TH1D(MakeHistName(Form("histCosBefore%d",i),sf).c_str(),"",100,-1,1.0));
-            HistDecayBefore.push_back(           new TH1D(MakeHistName(Form("histDecayBefore%d",i),sf).c_str(),"",50,0,10));
+            HistDecayBefore.push_back(           new TH1D(MakeHistName(Form("histDecayBefore%d",i),sf).c_str(),"",100,0,20));
             HistCorrEBefore.push_back(           new TH1D(MakeHistName(Form("histCorrEBefore%d",i),sf).c_str(),"",51,-0.05,0.05));
             HistCorrWBefore.push_back(           new TH1D(MakeHistName(Form("histCorrWBefore%d",i),sf).c_str(),"",51,-0.05,0.05));
             HistCorrKsiBefore.push_back(         new TH1D(MakeHistName(Form("histCorrKsiBefore%d",i),sf).c_str(),"",51,-0.05,0.05));
@@ -154,7 +170,7 @@ int main(int argc, char** argv)
             HistZDiffBefore.push_back(           new TH1D(MakeHistName(Form("histZDiffBefore%d",i),sf).c_str(),"",101,-200,200));
             HistZMeanBefore.push_back(           new TH1D(MakeHistName(Form("histZMeanBefore%d",i),sf).c_str(),"",51,-200,200));
             HistCosThetaStarBefore.push_back(    new TH1D(MakeHistName(Form("histCosThetaStarBefore%d",i),sf).c_str(),"",50,-1.0,1.0));
-            HistInvMassPiPi2D.push_back(         new TH2D(MakeHistName(Form("histInvMassPiPi2D%d",i),sf).c_str(),"",30,0.44,0.56,30,0.44,0.56));
+            HistInvMassPiPi2D.push_back(         new TH2D(MakeHistName(Form("histInvMassPiPi2D%d",i),sf).c_str(),"",60, 0.44, 0.56,60, 0.44, 0.56));
             HistArmenterosBefore.push_back(      new TH2D(MakeHistName(Form("histArmenterosBefore%d",i),sf).c_str(),";#alpha;p_{T}^{AP} [GeV/c]",100,-1.0,1.0,100,0.0,0.3)); 
             HistArmenterosCore.push_back(        new TH2D(MakeHistName(Form("histArmenterosCore%d",i),sf).c_str(),";#alpha;p_{T}^{AP} [GeV/c]",100,-1.0,1.0,100,0.0,0.3)); 
             HistArmenterosFringe.push_back(      new TH2D(MakeHistName(Form("histArmenterosFringe%d",i),sf).c_str(),";#alpha;p_{T}^{AP} [GeV/c]",100,-1.0,1.0,100,0.0,0.3));
@@ -173,15 +189,14 @@ int main(int argc, char** argv)
         vector<TH1D*> HistSumProtonMomentaXN1, HistSumProtonMomentaYN1;
         vector<TH1D*> HistZDiffN1, HistZMeanN1, HistCosThetaStarN1;
         vector<TH2D*> HistInvMassPiPi2DN1;
-        vector<TH2D*> HistInvMassPiPi2D_BgTail;
         for (int i = 2; i < 6; i++) {
-            HistInvMassPiPiN1.push_back(         new TH1D(MakeHistName(Form("histInvMassPiPiN1%d",i),sf).c_str(),"",30,0.44,0.56));
+            HistInvMassPiPiN1.push_back(         new TH1D(MakeHistName(Form("histInvMassPiPiN1%d",i),sf).c_str(),"",60, 0.44, 0.56));
             HistPtMissN1.push_back(              new TH1D(MakeHistName(Form("histPtMissN1%d",i),sf).c_str(),"",20,0,1));
             HistNTOFClusterN1.push_back(         new TH1D(MakeHistName(Form("histNTOFClusterN1%d",i),sf).c_str(),"",40,-0.5,40.5));
             HistDCABeamlineN1.push_back(         new TH1D(MakeHistName(Form("histDCABeamlineN1%d",i),sf).c_str(),"",25,0,5.0));
             HistDCADaughtersN1.push_back(        new TH1D(MakeHistName(Form("histDCADaughtersN1%d",i),sf).c_str(),"",25,0,5.0));
             HistCosN1.push_back(                 new TH1D(MakeHistName(Form("histCosN1%d",i),sf).c_str(),"",100,-1,1.0));
-            HistDecayN1.push_back(               new TH1D(MakeHistName(Form("histDecayN1%d",i),sf).c_str(),"",50,0,10));
+            HistDecayN1.push_back(               new TH1D(MakeHistName(Form("histDecayN1%d",i),sf).c_str(),"",100,0,20));
             HistCorrEN1.push_back(               new TH1D(MakeHistName(Form("histCorrEN1%d",i),sf).c_str(),"",51,-0.05,0.05));
             HistCorrWN1.push_back(               new TH1D(MakeHistName(Form("histCorrWN1%d",i),sf).c_str(),"",51,-0.05,0.05));
             HistCorrKsiN1.push_back(             new TH1D(MakeHistName(Form("histCorrKsiN1%d",i),sf).c_str(),"",51,-0.05,0.05));
@@ -193,16 +208,18 @@ int main(int argc, char** argv)
             HistZDiffN1.push_back(               new TH1D(MakeHistName(Form("histZDiffN1%d",i),sf).c_str(),"",101,-200,200));
             HistZMeanN1.push_back(               new TH1D(MakeHistName(Form("histZMeanN1%d",i),sf).c_str(),"",51,-200,200));
             HistCosThetaStarN1.push_back(        new TH1D(MakeHistName(Form("histCosThetaStarN1%d",i),sf).c_str(),"",50,-1.0,1.0));
-            HistInvMassPiPi2DN1.push_back(       new TH2D(MakeHistName(Form("histInvMassPiPi2DN1%d",i),sf).c_str(),";m_{lead} [GeV];m_{sublead} [GeV]",30,0.44,0.56,30,0.44,0.56));
-            HistInvMassPiPi2D_BgTail.push_back(  new TH2D(MakeHistName(Form("histInvMassPiPi2D_BgTail%d",i),sf).c_str(),";m_{lead} [GeV];m_{sublead} [GeV]",30,0.44,0.56,30,0.44,0.56));
+            HistInvMassPiPi2DN1.push_back(       new TH2D(MakeHistName(Form("histInvMassPiPi2DN1%d",i),sf).c_str(),";m_{lead} [GeV];m_{sublead} [GeV]",60, 0.44, 0.56,60, 0.44, 0.56));
         }
 
-        TH1D* HistMassK0K0 = new TH1D(MakeHistName("HistMassK0K0",sf).c_str(), ";m_{K^{0}K^{0}} [GeV];events", 21, edges);
+        TH1D* HistMassK0K0 = new TH1D(MakeHistName("HistMassK0K0",sf).c_str(), ";m_{K^{0}K^{0}} [GeV];events", nBins, threshold, maxMass);
+        
 
         // N-1 track quality plots
         vector<TH1D*> HistPtPionWithTofN1, HistPtPionWithoutTofN1;
         vector<TH1D*> HistEtaPionWithTofN1, HistEtaPionWithoutTofN1;
         vector<TH1D*> HistNfitPionWithTofN1, HistNfitPionWithoutTofN1;
+        vector<TH1D*> HistMassK0K0_ToF; 
+
         for (int i = 2; i < 6; ++i) {
             HistPtPionWithTofN1.push_back(    new TH1D(MakeHistName(Form("histPtWithN1%d",i),sf).c_str(),"",50,0,5));
             HistPtPionWithoutTofN1.push_back( new TH1D(MakeHistName(Form("histPtWithoutN1%d",i),sf).c_str(),"",50,0,5));
@@ -210,6 +227,7 @@ int main(int argc, char** argv)
             HistEtaPionWithoutTofN1.push_back(new TH1D(MakeHistName(Form("histEtaWithoutN1%d",i),sf).c_str(),"",101,-5,5));
             HistNfitPionWithTofN1.push_back(  new TH1D(MakeHistName(Form("histNfitWithN1%d",i),sf).c_str(),"",101,-0.5,100.5));
             HistNfitPionWithoutTofN1.push_back(new TH1D(MakeHistName(Form("histNfitWithoutN1%d",i),sf).c_str(),"",101,-0.5,100.5));
+            HistMassK0K0_ToF.push_back(new TH1D(MakeHistName(Form("HistMassK0K0_ToF%d",i), sf).c_str(), ";m_{K^{0}K^{0}} [GeV];events", nBins, threshold, maxMass));
         }
 
         // Cutflow: 11 steps
@@ -218,14 +236,40 @@ int main(int argc, char** argv)
             vector<TH1D*> vPt, vMass, vKK;
             for (int j = 0; j < 11; j++) {
                 vPt.push_back(  new TH1D(MakeHistName(Form("histPtMissCF%d%d",i,j),   sf).c_str(),"",20,0,1));
-                vMass.push_back(new TH1D(MakeHistName(Form("histInvMassPiPiCF%d%d",i,j),sf).c_str(),"",30,0.44,0.56));
-                vKK.push_back(  new TH1D(MakeHistName(Form("histInvMassKKCF%d%d",i,j),sf).c_str(),"", 21, edges));
+                vMass.push_back(new TH1D(MakeHistName(Form("histInvMassPiPiCF%d%d",i,j),sf).c_str(),"",60, 0.44, 0.56));
+                vKK.push_back(  new TH1D(MakeHistName(Form("histInvMassKKCF%d%d",i,j),sf).c_str(),"",nBins, threshold, maxMass));
             }
             HistPtMissCF.push_back(vPt);
             HistInvMassPiPiCF.push_back(vMass);
             HistInvMassKKCF.push_back(vKK);
         }
 
+               // ---- Beamline & Final V0 Topology Diagnostics (Data & MC) ----
+        TH1D* hBeamX0 = new TH1D(MakeHistName("hBeamX0", sf).c_str(), ";x_{0} [cm];events", 200, -0.5, 0.5);
+        TH1D* hBeamY0 = new TH1D(MakeHistName("hBeamY0", sf).c_str(), ";y_{0} [cm];events", 200, -0.5, 0.5);
+        TH1D* hBeamR0 = new TH1D(MakeHistName("hBeamR0", sf).c_str(), ";#sqrt{x_{0}^{2}+y_{0}^{2}} [cm];events", 200, 0.0, 0.5);
+        TH1D* hBeamSx = new TH1D(MakeHistName("hBeamSx", sf).c_str(), ";dx/dz [rad];events", 200, -0.005, 0.005);
+        TH1D* hBeamSy = new TH1D(MakeHistName("hBeamSy", sf).c_str(), ";dy/dz [rad];events", 200, -0.005, 0.005);
+
+        TH1D* hFinalDCABeamline = new TH1D(MakeHistName("hFinalDCABeamline", sf).c_str(), ";DCA_{beamline} [cm];K^{0}_{S}", 50, 0.0, 2.5);
+        TH1D* hFinalDCADaughters = new TH1D(MakeHistName("hFinalDCADaughters", sf).c_str(), ";DCA_{daughters} [cm];K^{0}_{S}", 50, 0.0, 2.5);
+        TH1D* hFinalCosPA       = new TH1D(MakeHistName("hFinalCosPA", sf).c_str(),       ";cos(#theta_{PA});K^{0}_{S}", 100, -1.0, 1.0);
+        TH1D* hFinalCosPAZoom   = new TH1D(MakeHistName("hFinalCosPAZoom", sf).c_str(),   ";cos(#theta_{PA});K^{0}_{S}", 100, 0.90, 1.0);
+        TH1D* hFinalDecayLength = new TH1D(MakeHistName("hFinalDecayLength", sf).c_str(), ";L_{decay} [cm];K^{0}_{S}", 100, 0.0, 20.0);
+
+        // ---- Primary-Vertex Recovery Diagnostics (after all SC9 cuts) ----
+        TH1D* hFinalNPrimVtx       = new TH1D(MakeHistName("hFinalNPrimVtx", sf).c_str(),
+                                              ";N_{PV} (reconstructed primary vertices);Final exclusive events", 10, -0.5, 9.5);
+        TH1D* hMassK0K0_OldSC30    = new TH1D(MakeHistName("hMassK0K0_OldSC30", sf).c_str(),
+                                              "Would pass old 1-PV cut;m_{K^{0}K^{0}} [GeV];events", nBins, threshold, maxMass);
+        TH1D* hMassK0K0_RecoveredPV = new TH1D(MakeHistName("hMassK0K0_RecoveredPV", sf).c_str(),
+                                               "Recovered by removing 1-PV cut;m_{K^{0}K^{0}} [GeV];events", nBins, threshold, maxMass);
+
+        long long cFinalPV0      = 0; // N_PV == 0
+        long long cFinalPV1_InZ  = 0; // N_PV == 1 and |z_PV| < 80 cm (old SC3.0 survivors)
+        long long cFinalPV1_OutZ = 0; // N_PV == 1 and |z_PV| >= 80 cm (pileup PV)
+        long long cFinalPV2      = 0; // N_PV == 2 (two K0S vertices split into 2 PVs, etc.)
+        long long cFinalPV3Plus  = 0; // N_PV >= 3
         // =========================================================
         // EVENT COUNTERS
         // NOTE: SC 2 (CEP trigger, 2 RP tracks opposite sides,
@@ -239,7 +283,6 @@ int main(int argc, char** argv)
         //       We count them explicitly below.
         // =========================================================
         long long cInput         = 0;  // all events entering this analyzer (= after SC2)
-        long long cVertex        = 0;  // SC3.0: exactly 1 primary vertex, |z| < 80 cm
         long long cValidTracks   = 0;  // SC3: correct N_TOF multiplicity
         long long cTofGood       = 0;  // SC3.1-3.3: pT>0.2, |eta|<0.9, Nfit>=20
         long long cComplementary = 0;  // SC3.4: charge balance + nHitsDedx>=15
@@ -266,7 +309,7 @@ int main(int argc, char** argv)
         // 16 bins for Z_vtx (-80 to 80 cm, 10 cm/bin)
         // 4 bins for N_TOF (2, 3, 4, 5)
         // =========================================================
-        const int nZBins = 16;
+        const int nZBins = 20;
         const int nTofBins = 4;
         const unsigned int maxPoolDepth = 5;
         // pool[zBin][tofBin] -> list of past events (each event is a vector of MixedPionCandidate)
@@ -283,14 +326,6 @@ int main(int argc, char** argv)
 
             cInput++;
 
-            // SC3.0: exactly 1 primary vertex AND |z_vtx| < 80 cm
-            if (isMC == 0)
-            {
-                if (upcEvt->getNumberOfVertices() != 1) continue;
-                if (abs(upcEvt->getVertex(0)->getPosZ()) >= 80.0) continue;
-            }
-            cVertex++;
-
             TLorentzVector protonE, protonW;
             FindProtons(isMC, correctedRpEvent, upcEvt, protonE, protonW);
 
@@ -298,6 +333,21 @@ int main(int argc, char** argv)
             vector<StUPCTrack const*> tracksWithoutTofHit;
             SeparateTracks(upcEvt, tracksWithTofHit, tracksWithoutTofHit, isMC,
                            HistNumWithTofTrakcs, HistNumWithoutTofTrakcs);
+            
+            if (primaryOnly) {
+                tracksWithTofHit.clear();
+                tracksWithoutTofHit.clear();
+
+                for (int i = 0; i < upcEvt->getNumberOfTracks(); ++i) {
+                    const auto* track = upcEvt->getTrack(i);
+                    if (!track->getFlag(StUPCTrack::kPrimary)) continue;
+
+                    if (track->getFlag(StUPCTrack::kTof))
+                        tracksWithTofHit.push_back(track);
+                    else
+                        tracksWithoutTofHit.push_back(track);
+                }
+            }
 
             vector<int> vNumberOfTofMatched = N_TOF_SELECTED;
             bool isValidNumberOfTracks = ValidNumberOfTofTracks(
@@ -316,21 +366,18 @@ int main(int argc, char** argv)
             cComplementary++;
 
             double beamPar[4] = {};
-            GetBeamPar(upcEvt, beamPar, isMC);
+            //GetBeamPar(upcEvt, beamPar, isMC);
+            GetBeamPar(upcEvt, beamPar, isMC, fillPositionData);
 
-            // =========================================================
-            /*if (isMC == 0 && i < 20) { // Print for the first 20 real data events
-                cout << "\n--- Event " << i << " Beam Parameters ---" << endl;
-                cout << "  X Position : " << upcEvt->getBeamXPosition() << " cm" << endl;
-                cout << "  X Slope    : " << upcEvt->getBeamXSlope()    << " rad" << endl;
-                cout << "  Y Position : " << upcEvt->getBeamYPosition() << " cm" << endl;
-                cout << "  Y Slope    : " << upcEvt->getBeamYSlope()    << " rad" << endl;
-            }*/
 
             vector<StUPCTrack const*> vPosNegPionLeadingKaon;
             vector<StUPCTrack const*> vPosNegPionSubLeadingKaon;
+            // Candidate topology selection must use this systematic's cuts.
+            // Success now means a topology-valid combination exists. Later
+            // SC5 counters and topology N-minus-one plots are preselected;
+            // see docs/FindPions_topology_first.md before interpreting them.
             if (!FindPions(upcEvt, tracksWithTofHit, tracksWithoutTofHit, goodTracksWithoutTofHit,
-                           vPosNegPionLeadingKaon, vPosNegPionSubLeadingKaon, beamPar)) continue;
+                           vPosNegPionLeadingKaon, vPosNegPionSubLeadingKaon, beamPar, config)) continue;
             cPionsFound++;
 
             int iH = tracksWithTofHit.size() - 2;
@@ -342,6 +389,21 @@ int main(int argc, char** argv)
             StUPCV0 subLeadingKaon(vPosNegPionSubLeadingKaon[0], vPosNegPionSubLeadingKaon[1],
                                    ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION,
                                    1, 1, tryVec, beamPar, upcEvt->getMagneticField(), true);
+
+            // 🚨 THE TEST: Shift the beamline artificially by +5.0 cm in X and Y
+            /*double fakeBeamPar[4] = {beamPar[0] + 5.0, beamPar[1] + 5.0, beamPar[2], beamPar[3]};
+            StUPCV0 fakeKaon(vPosNegPionLeadingKaon[0], vPosNegPionLeadingKaon[1],
+                            ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION,
+                            1, 1, tryVec, fakeBeamPar, upcEvt->getMagneticField(), true);
+
+            // Print the comparison for the first few events
+            if (isMC == 0 && i < 20) {
+                cout << "--- 🚨  Event " << i << " ---" << endl;
+                cout << "Nominal DCA:      " << leadingKaon.DCABeamLine() << " cm" << endl;
+                cout << "Fake (+5cm) DCA:  " << fakeKaon.DCABeamLine() << " cm (Should change, but won't!)" << endl;
+                cout << "Nominal Pointing: " << leadingKaon.pointingAngleHypo() << endl;
+                cout << "Fake Pointing:    " << fakeKaon.pointingAngleHypo() << " (Changes wildly due to the kink)" << endl;
+            }*/                       
             
             vector<bool*> vCuts;
 
@@ -488,7 +550,7 @@ int main(int argc, char** argv)
             double ksiWNew = (ksiW < 0.006) ? 0.003 : ksiW;
 
             double ksiCorrelation = massK0K0/510.0 - sqrt(ksiENew*ksiWNew);
-            double etaCorrelation = K0K0.Rapidity() - 0.5*log(ksiENew/ksiWNew);
+            double etaCorrelation = K0K0.Rapidity() - 0.5*log(ksiWNew/ksiENew);
             double corrE = massK0K0/510.0 * exp(-K0K0.Rapidity()) - ksiE;
             double corrW = massK0K0/510.0 * exp(+K0K0.Rapidity()) - ksiW;
 
@@ -506,13 +568,14 @@ int main(int argc, char** argv)
             if (passedSC6 && isKsiCorrSmall && isEtaCorrSmall
                           && areSeparateCorr)                            cSepCorr++;
 
-            // SC8 (vertex positions) --------------------------------------
+            // SC8 (decay vertex positions) --------------------------------
             TVector3 vertexLeadingKaon    = leadingKaon.decayVertex();
             TVector3 vertexSubLeadingKaon = subLeadingKaon.decayVertex();
             double zdiff = vertexLeadingKaon.Z() - vertexSubLeadingKaon.Z();
             double zmean = (vertexLeadingKaon.Z() + vertexSubLeadingKaon.Z()) / 2.0;
 
-            bool isZmeanSmall = (abs(zmean) <= config.zmeanMax);
+            bool isZmeanSmall = (abs(vertexLeadingKaon.Z())    <= config.zmeanMax &&
+                                 abs(vertexSubLeadingKaon.Z()) <= config.zmeanMax);
             bool isZdiffSmall = (abs(zdiff) <= config.zdiffMax);
             vCuts.push_back(&isZmeanSmall);
             vCuts.push_back(&isZdiffSmall);
@@ -530,13 +593,50 @@ int main(int argc, char** argv)
             vCuts.push_back(&areCosThetaStarSmall);
 
             bool passedSC8 = passedSC7 && isZmeanSmall && isZdiffSmall;
-            if (passedSC8 && areCosThetaStarSmall) cCosThetaStar++;
+                        if (passedSC8 && areCosThetaStarSmall) cCosThetaStar++;
+
+            // Record beamline parameters for BOTH Data and MC
+            hBeamX0->Fill(beamPar[0]);
+            hBeamY0->Fill(beamPar[1]);
+            hBeamR0->Fill(std::hypot(beamPar[0], beamPar[1]));
+            hBeamSx->Fill(beamPar[2]);
+            hBeamSy->Fill(beamPar[3]);
+
+            // Fill final exclusive V0 DCA, pointing-angle & PV-recovery distributions (after SC9)
+            if (passedSC8 && areCosThetaStarSmall) {
+                hFinalDCABeamline->Fill(DCABeamlineLeadingKaon);
+                hFinalDCABeamline->Fill(DCABeamlineSubLeadingKaon);
+                hFinalDCADaughters->Fill(dcaDaughtersLeadingKaon);
+                hFinalDCADaughters->Fill(dcaDaughtersSubLeadingKaon);
+                hFinalCosPA->Fill(cosLeadingKaon);
+                hFinalCosPA->Fill(cosSubLeadingKaon);
+                hFinalCosPAZoom->Fill(cosLeadingKaon);
+                hFinalCosPAZoom->Fill(cosSubLeadingKaon);
+                hFinalDecayLength->Fill(decayLengthLeadingKaon);
+                hFinalDecayLength->Fill(decayLengthSubLeadingKaon);
+
+                int nPV = upcEvt->getNumberOfVertices();
+                hFinalNPrimVtx->Fill(nPV);
+
+                bool passedOldSC30 = (nPV == 1 && upcEvt->getVertex(0) != nullptr &&
+                                      std::abs(upcEvt->getVertex(0)->getPosZ()) < config.zmeanMax);
+                if (passedOldSC30) {
+                    cFinalPV1_InZ++;
+                    hMassK0K0_OldSC30->Fill(massK0K0);
+                } else {
+                    hMassK0K0_RecoveredPV->Fill(massK0K0);
+                    if (nPV == 0)      cFinalPV0++;
+                    else if (nPV == 1) cFinalPV1_OutZ++;
+                    else if (nPV == 2) cFinalPV2++;
+                    else               cFinalPV3Plus++;
+                }
+            }
 
             // =========================================================
             // LIKE-SIGN (LS) BACKGROUND RECONSTRUCTION
             // =========================================================
             // 1. Ensure the event passed the global cluster and anti-elastic cuts first
-            if (isNumberOfTofClusterSmall && antiElastic) {
+            /*if (isNumberOfTofClusterSmall && antiElastic) {
                 StUPCV0 fakeKaonPlus(vPosNegPionLeadingKaon[0], vPosNegPionSubLeadingKaon[0], ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar, upcEvt->getMagneticField(), true);
                 StUPCV0 fakeKaonMinus(vPosNegPionLeadingKaon[1], vPosNegPionSubLeadingKaon[1], ExclusiveK0K0::MASS_PION, ExclusiveK0K0::MASS_PION, 1, 1, tryVec, beamPar, upcEvt->getMagneticField(), true);
 
@@ -567,9 +667,9 @@ int main(int argc, char** argv)
                     CheckPtMiss(fakeKaonPlus, fakeKaonMinus, protonE, protonW, pTmiss_LS);
                     
                     double zdiff_LS = fakeKaonPlus.decayVertex().Z() - fakeKaonMinus.decayVertex().Z();
-                    double zmean_LS = (fakeKaonPlus.decayVertex().Z() + fakeKaonMinus.decayVertex().Z()) / 2.0;
-                    
-                    bool isZmeanSmall_LS = (abs(zmean_LS) <= config.zmeanMax);
+
+                    bool isZmeanSmall_LS = (abs(fakeKaonPlus.decayVertex().Z())  <= config.zmeanMax &&
+                                            abs(fakeKaonMinus.decayVertex().Z()) <= config.zmeanMax);
                     bool isZdiffSmall_LS = (abs(zdiff_LS) <= config.zdiffMax);
                     bool areCosThetaStarSmall_LS = (abs(fakeKaonPlus.cosThetaStar()) <= config.cosThetaStarMax &&
                                                     abs(fakeKaonMinus.cosThetaStar()) <= config.cosThetaStarMax);
@@ -578,7 +678,7 @@ int main(int argc, char** argv)
                     TLorentzVector K0K0_LS = fakeKaonPlus.lorentzVector() + fakeKaonMinus.lorentzVector();
                     double massK0K0_LS = K0K0_LS.M();
                     double ksiCorrelation_LS = massK0K0_LS/510.0 - sqrt(ksiENew*ksiWNew);
-                    double etaCorrelation_LS = K0K0_LS.Rapidity() - 0.5*log(ksiENew/ksiWNew);
+                    double etaCorrelation_LS = K0K0_LS.Rapidity() - 0.5*log(ksiWNew/ksiENew);
                     double corrE_LS = massK0K0_LS/510.0 * exp(-K0K0_LS.Rapidity()) - ksiE;
                     double corrW_LS = massK0K0_LS/510.0 * exp(+K0K0_LS.Rapidity()) - ksiW;
 
@@ -596,7 +696,8 @@ int main(int argc, char** argv)
                 }
             }
             // =========================================================
-
+            */
+            
             // ---- N-1 histograms ----------------------------------------
             bool N1_mass = true; CheckN1(vCuts, areKaonsInNarrowMassWindow, N1_mass);
             if (N1_mass) { 
@@ -606,7 +707,7 @@ int main(int argc, char** argv)
 
                 HistMassRaw[iH]->Fill(leadingKaonMass);
                 
-                // --- ARMENTEROS-PODOLANSKY CALCULATION  ---
+                // --- ARMENTEROS-PODOLANSKY CALCULATION DONE FOR LEADING ONLY ---
                 // Extract momentum vectors for the leading kaon daughters
                 TVector3 pPlusL;
                 pPlusL.SetPtEtaPhi(vPosNegPionLeadingKaon[0]->getPt(), 
@@ -639,8 +740,8 @@ int main(int argc, char** argv)
                 }
                 // --------------------------------------------------
                 // --- ARMENTEROS-PODOLANSKY EVENT MIXING ---
-                double vz = upcEvt->getVertex(0)->getPosZ();
-                int zBin = (int)((vz + 80.0) / 10.0);
+                double vz = vertexLeadingKaon.Z();
+                int zBin = (int)((vz + VzCut) / 10.0);
                 int tofBin = tracksWithTofHit.size() - 2; // 2->0, 3->1, 4->2, 5->3
 
                 if (zBin >= 0 && zBin < nZBins && tofBin >= 0 && tofBin < nTofBins) {
@@ -688,28 +789,13 @@ int main(int argc, char** argv)
                 // ------------------------------------------
             }
             
-            //Background Tail 2D Mass Plot
-            bool passedOtherCuts = true;
-            for (int c = 0; c < vCuts.size(); c++) {
-                // Ignore the mass window (we are plotting mass) 
-                // AND ignore the nominal ptMiss cut (we are defining a new tail region)
-                if (vCuts[c] == &areKaonsInNarrowMassWindow || vCuts[c] == &isPtMissingSmall) continue;
-                
-                if (*(vCuts[c]) == false) {
-                    passedOtherCuts = false;
-                    break;
-                }
-            }
-            
-            // "Veto exclusive cut": Require the tail region instead of the signal region
-            if (passedOtherCuts && pTmiss >= 0.2 && pTmiss <= 0.8) {
-                HistInvMassPiPi2D_BgTail[iH]->Fill(leadingKaonMass, subleadingKaonMass);
-            }
-
             bool N1_ptmiss = true; CheckN1(vCuts, isPtMissingSmall, N1_ptmiss);
             if (N1_ptmiss) {
                 HistPtMissN1[iH]->Fill(pTmiss);
-                if (isPtMissingSmall) HistMassK0K0->Fill(massK0K0);
+                if (isPtMissingSmall) {
+                    HistMassK0K0->Fill(massK0K0);
+                    HistMassK0K0_ToF[iH]->Fill(massK0K0);
+                }    
             }
 
             bool N1_cluster = true; CheckN1(vCuts, isNumberOfTofClusterSmall, N1_cluster);
@@ -857,14 +943,12 @@ int main(int argc, char** argv)
         cout << "║    SC2.2  Exactly 1 RP track per side (E+W)                              ║" << endl;
         cout << "║    SC2.3  >=3/4 RP planes used per trackpoint                            ║" << endl;
         cout << "║    SC2.4  Proton in fiducial region                                      ║" << endl;
-        cout << "║    SC2.5  >=2 TOF class-A tracks                                         ║" << endl;
-        cout << "║    SC3.0 (1 primary vertex, |z|<80 cm) applied here in EventAnalyzer.    ║" << endl;
+        cout << "║    SC2.5  >=2 TOF class-A or B tracks                                         ║" << endl;
         cout << "╠══════════════════════════════════════════════════════════════════════════╣" << endl;
         cout << Form("║  %-42s  %10lld  (100.00%%)  ║", "Input after preselection (SC2)", cInput)                                       << endl;
         cout << "╠══════════════════════════════════════════════════════════════════════════╣" << endl;
         cout << "║  -- SC 3: Track quality --                                               ║" << endl;
-        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC3.0: 1 vtx, |z_vtx|<80 cm",            cVertex,       pct(cVertex),       rel(cVertex,        cInput))        << endl;
-        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC3:   N_TOF in selected set",           cValidTracks,  pct(cValidTracks),  rel(cValidTracks,   cVertex))       << endl;
+        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC3:   N_TOF in selected set",           cValidTracks,  pct(cValidTracks),  rel(cValidTracks,   cInput))        << endl;
         cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC3.1-3.3: pT>0.2,|eta|<0.9,Nfit>=20",   cTofGood,      pct(cTofGood),      rel(cTofGood,       cValidTracks))  << endl;
         cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC3.4: charge balance ",                 cComplementary,pct(cComplementary),rel(cComplementary, cTofGood))     << endl;
         cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "       Pion pairs reconstructed",        cPionsFound,   pct(cPionsFound),   rel(cPionsFound,    cComplementary)) << endl;
@@ -888,7 +972,7 @@ int main(int argc, char** argv)
         cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC7.3: + corrE, corrW <0.004",            cSepCorr,     pct(cSepCorr),     rel(cSepCorr,     cEtaCorr))      << endl;
         cout << "╠══════════════════════════════════════════════════════════════════════════╣" << endl;
         cout << "║  -- SC 8: Decay vertex positions --                                      ║" << endl;
-        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC8.1: + |zmean| <=80 cm",                cZmean,       pct(cZmean),       rel(cZmean,       cSepCorr))      << endl;
+        cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC8.1: + |z_dec1|, |z_dec2| <=80 cm",     cZmean,       pct(cZmean),       rel(cZmean,       cSepCorr))      << endl;
         cout << Form("║  %-42s  %10lld  (%6.2f%%)  rel:%5.1f%%  ║", "SC8.2: + |zdiff| <=15 cm",                cZdiff,       pct(cZdiff),       rel(cZdiff,       cZmean))        << endl;
         cout << "╠══════════════════════════════════════════════════════════════════════════╣" << endl;
         cout << "║  -- SC 9: Angular distribution --                                        ║" << endl;
@@ -899,13 +983,14 @@ int main(int argc, char** argv)
         
         
         cout << "\n";
-        cout << "╠══════════════════════════════════════════════════════════════════════════╣" << endl;
+        /*cout << "╠══════════════════════════════════════════════════════════════════════════╣" << endl;
         cout << "║  -- -- Background Diagnostics -- --                                          ║" << endl;
         cout << Form("║  %-42s  %10lld                       ║", "Events added to mixing pool",                 cPoolInsertions) << endl;
         cout << Form("║  %-42s  %10lld                       ║", "Mixed combinatorial pairs generated",         cMixedPairs) << endl;
         cout << Form("║  %-42s  %10lld                       ║", "Like-Sign pairs generated",                   cLikeSignPairs) << endl;
         cout << "╚══════════════════════════════════════════════════════════════════════════╝" << endl;
-        
+        */
+
         cout << " ✍ Writing histograms for: " << config.name << endl;
 
         HistNumWithTofTrakcs->Write();
@@ -939,8 +1024,6 @@ int main(int argc, char** argv)
             HistCosThetaStarBefore[i]->Write();
 
             HistInvMassPiPi2DN1[i]->Write();
-            HistInvMassPiPi2D_BgTail[i]->Write();
-
             HistArmenterosBefore[i]->Write();
             HistArmenterosCore[i]->Write();
             HistArmenterosFringe[i]->Write();
@@ -958,12 +1041,51 @@ int main(int argc, char** argv)
             HistPtPionWithTofN1[i]->Write();    HistPtPionWithoutTofN1[i]->Write();
             HistEtaPionWithTofN1[i]->Write();   HistEtaPionWithoutTofN1[i]->Write();
             HistNfitPionWithTofN1[i]->Write();  HistNfitPionWithoutTofN1[i]->Write();
+            HistMassK0K0_ToF[i]->Write();
+
+            cout << "======== ToF Entries ======================" << endl;
+            cout << i + 2 <<" ToF hits  = " <<  HistMassK0K0_ToF[i]->GetEntries() << endl; 
         }
         HistMassK0K0->Write();
 
-    } // end systematic loop 
+        cout << "\n========== BEAMLINE & V0 TOPOLOGY SUMMARY (" << (isMC ? "MC" : "DATA") << ") ==========" << endl;
+        cout << Form("Beam x0: mean = %.4f cm, RMS = %.4f cm", hBeamX0->GetMean(), hBeamX0->GetRMS()) << endl;
+        cout << Form("Beam y0: mean = %.4f cm, RMS = %.4f cm", hBeamY0->GetMean(), hBeamY0->GetRMS()) << endl;
+        cout << Form("Beam r0: mean = %.4f cm, RMS = %.4f cm", hBeamR0->GetMean(), hBeamR0->GetRMS()) << endl;
+        cout << Form("Beam sx: mean = %.6f,    sy: mean = %.6f", hBeamSx->GetMean(), hBeamSy->GetMean()) << endl;
+        cout << Form("Final K0S (%d entries): mean DCA_beam = %.4f cm (RMS = %.4f cm), mean cosPA = %.5f",
+                     (int)hFinalDCABeamline->GetEntries(),
+                     hFinalDCABeamline->GetMean(), hFinalDCABeamline->GetRMS(),
+                     hFinalCosPA->GetMean()) << endl;
+        cout << "================================================================\n" << endl;
+
+        hBeamX0->Write(); hBeamY0->Write(); hBeamR0->Write(); hBeamSx->Write(); hBeamSy->Write();
+        hFinalDCABeamline->Write(); hFinalDCADaughters->Write();
+        hFinalCosPA->Write(); hFinalCosPAZoom->Write(); hFinalDecayLength->Write();
+
+        long long cRecoveredTotal = cFinalPV0 + cFinalPV1_OutZ + cFinalPV2 + cFinalPV3Plus;
+        auto pctFinal = [&](long long n) { return cCosThetaStar > 0 ? 100.0 * n / cCosThetaStar : 0.0; };
+        double relGain = cFinalPV1_InZ > 0 ? 100.0 * cRecoveredTotal / cFinalPV1_InZ : 0.0;
+
+        cout << "---------- PRIMARY VERTEX RECOVERY (FINAL SC9 SAMPLE) ----------" << endl;
+        cout << Form("Total final K0S K0S events (no PV cut): %10lld (100.00%%)", cCosThetaStar) << endl;
+        cout << Form("  Old SC3.0 (N_PV==1, |z_PV|<100 cm)   : %10lld (%6.2f%%)", cFinalPV1_InZ,    pctFinal(cFinalPV1_InZ)) << endl;
+        cout << Form("  Recovered total                     : %10lld (%6.2f%%)  [+%.2f%% signal gain]",
+                     cRecoveredTotal, pctFinal(cRecoveredTotal), relGain) << endl;
+        cout << Form("    - N_PV == 0 (no primary vertex)   : %10lld (%6.2f%%)", cFinalPV0,        pctFinal(cFinalPV0)) << endl;
+        cout << Form("    - N_PV == 2 (two primary vertices): %10lld (%6.2f%%)", cFinalPV2,        pctFinal(cFinalPV2)) << endl;
+        cout << Form("    - N_PV >= 3                       : %10lld (%6.2f%%)", cFinalPV3Plus,    pctFinal(cFinalPV3Plus)) << endl;
+        cout << Form("    - N_PV == 1, |z_PV|>=100 cm        : %10lld (%6.2f%%)", cFinalPV1_OutZ,   pctFinal(cFinalPV1_OutZ)) << endl;
+        cout << "----------------------------------------------------------------\n" << endl;
+
+        hFinalNPrimVtx->Write();
+        hMassK0K0_OldSC30->Write();
+        hMassK0K0_RecoveredPV->Write();
+
+    } // end systematic loop
 
     outfile->Close();
+
     cout << "\n ✅ All done. Output: " << argv[2] << endl;
     return 0;
 }

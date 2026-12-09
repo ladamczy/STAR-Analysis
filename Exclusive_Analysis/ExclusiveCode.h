@@ -62,6 +62,7 @@
 #include "StUPCTofHit.h"
 #include "StUPCV0.h"
 #include "BeamPosition.h"
+#include "SystematicCuts.h"
 #include <StRPEvent.h>
 
 
@@ -71,7 +72,7 @@ namespace ExclusiveK0K0{
 
     const double PION_PT = 0.2;
     const double PION_ETA = 0.9;
-    const double N_FIT = 20;//17;//20;//22  //check in EfficiencyCorrection.cxx and EventAnalyzer.cxx
+    const double N_FIT = 20;
     const float MASS_PION = 0.13957061;
     const double MASS_KAON =  497.611/1000.0;
     const double BEAM_ENERGY = 254.867;
@@ -102,9 +103,19 @@ bool FindTracks( vector <StUPCTrack const*> &tracksWithTofHit, vector <StUPCTrac
 
 
 bool CheckNumberOfClusters(  StUPCEvent *upcEvt,      vector <StUPCTrack const*> &tracksWithTofHit, int &  totalCluster);
-void GetBeamPar(StUPCEvent *upcEvt, double *beamPar, bool isMC);
+//void GetBeamPar(StUPCEvent *upcEvt, double *beamPar, bool isMC);
+void GetBeamPar(StUPCEvent *upcEvt, double *beamPar, bool isMC, vector<vector<double>> &fillPositionData);
 bool FindProtonsAndPions(  StUPCEvent *upcEvt, vector <StUPCTrack const*> &tracksWithTofHit, vector <StUPCTrack const*> &goodTracksWithoutTofHit,vector <StUPCTrack const*> &  v1, vector <StUPCTrack const*> & v2, double * beamPar);
-bool FindPions(  StUPCEvent *upcEvt, vector <StUPCTrack const*> &tracksWithTofHit, vector <StUPCTrack const*> &tracksWithoutTofHit, vector <StUPCTrack const*> &goodTracksWithoutTofHit,vector <StUPCTrack const*> &PosNegPionLeadingKaon, vector <StUPCTrack const*> & vPosNegPionSubLeadingKaon, double * beamPar);
+// Pass the active configuration when running systematic variations. Existing
+// seven-argument calls use nominal topology cuts through the default argument.
+bool FindPions(StUPCEvent* upcEvt,
+               vector<StUPCTrack const*>& tracksWithTofHit,
+               vector<StUPCTrack const*>& tracksWithoutTofHit,
+               vector<StUPCTrack const*>& goodTracksWithoutTofHit,
+               vector<StUPCTrack const*>& vPosNegPionLeadingKaon,
+               vector<StUPCTrack const*>& vPosNegPionSubLeadingKaon,
+               double* beamPar,
+               const CutConfig& config = CutConfig());
 bool CheckPtMiss(StUPCV0 &leadingKaon, StUPCV0 &subLeadingKaon, TLorentzVector proton1, TLorentzVector proton2, double & pTmiss);
 
 

@@ -54,7 +54,7 @@ struct CutConfig {
         ksiCorrMax      = 0.004;
         etaCorrMax      = 0.9;
         separateCorrMax = 0.004;
-        zmeanMax        = 80.0;
+        zmeanMax        = 100.0;
         zdiffMax        = 15.0;
         cosThetaStarMax = 0.8;
     }
@@ -105,22 +105,26 @@ inline std::vector<CutConfig> CreateSystematicConfigs() {
     ptMissHigh.ptMissMax = 0.18;
     configs.push_back(ptMissHigh);
 
-    // ---- SC 5: DCA beamline (4-TOF case) ----
-    CutConfig dcaBL4tight("dcaBeamline4_tight");
+    // ---- SC 5: DCA beamline (All TOF cases) ----
+    CutConfig dcaBL4tight("dcaBeamline_tight");
     dcaBL4tight.dcaBeamline4 = 2.0;
+    dcaBL4tight.dcaBeamline23 = 1.0; //
     configs.push_back(dcaBL4tight);
 
-    CutConfig dcaBL4loose("dcaBeamline4_loose");
+    CutConfig dcaBL4loose("dcaBeamline_loose");
     dcaBL4loose.dcaBeamline4 = 3.0;
+    dcaBL4loose.dcaBeamline23 = 2.0; // 
     configs.push_back(dcaBL4loose);
 
-    // ---- SC 5: DCA daughters (4-TOF case) ----
-    CutConfig dcaDau4tight("dcaDaughters4_tight");
+    // ---- SC 5: DCA daughters (All TOF cases) ----
+    CutConfig dcaDau4tight("dcaDaughters_tight");
     dcaDau4tight.dcaDaughters4 = 2.0;
+    dcaDau4tight.dcaDaughters23 = 1.0; // 
     configs.push_back(dcaDau4tight);
 
-    CutConfig dcaDau4loose("dcaDaughters4_loose");
+    CutConfig dcaDau4loose("dcaDaughters_loose");
     dcaDau4loose.dcaDaughters4 = 3.0;
+    dcaDau4loose.dcaDaughters23 = 2.0; // 
     configs.push_back(dcaDau4loose);
 
     // ---- SC 5: cos pointing angle ----
@@ -172,11 +176,11 @@ inline std::vector<CutConfig> CreateSystematicConfigs() {
 
     // ---- SC 8.1: zmean ----
     CutConfig zmeanTight("zmean_tight");
-    zmeanTight.zmeanMax = 70.0;
+    zmeanTight.zmeanMax = 90.0;
     configs.push_back(zmeanTight);
 
     CutConfig zmeanLoose("zmean_loose");
-    zmeanLoose.zmeanMax = 90.0;
+    zmeanLoose.zmeanMax = 110.0;
     configs.push_back(zmeanLoose);
 
     // ---- SC 8.2: zdiff ----
