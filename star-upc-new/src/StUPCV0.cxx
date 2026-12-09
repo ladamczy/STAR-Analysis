@@ -32,8 +32,8 @@ StUPCV0::StUPCV0(StUPCV0 const * t) : mLorentzVector(t->mLorentzVector), mDecayV
 
 // _________________________________________________________
 StUPCV0::StUPCV0(StUPCTrack const * const particle1, StUPCTrack const * const particle2,
-		   float p1MassHypo, float p2MassHypo, unsigned short const p1Idx, unsigned short const p2Idx,
-		   TVector3 const & vtx, double * beamLine, float const bField, bool const useStraightLine) : 
+       float p1MassHypo, float p2MassHypo, unsigned short const p1Idx, unsigned short const p2Idx,
+       TVector3 const & vtx, double * beamLine, float const bField, bool const useStraightLine) : 
   mLorentzVector(TLorentzVector()), mDecayVertex(TVector3()),
   mPointingAngle(std::numeric_limits<float>::quiet_NaN()), mDecayLength(std::numeric_limits<float>::quiet_NaN()),
   mParticle1Dca(std::numeric_limits<float>::quiet_NaN()), mParticle2Dca(std::numeric_limits<float>::quiet_NaN()),
@@ -66,7 +66,7 @@ StUPCV0::StUPCV0(StUPCTrack const * const particle1, StUPCTrack const * const pa
                                                      particle1->getOrigin(),
                                                      particle1->getCharge());
 
-  StPicoPhysicalHelix p2Helix =	StPicoPhysicalHelix (particle2->getCurvature(), 
+  StPicoPhysicalHelix p2Helix = StPicoPhysicalHelix (particle2->getCurvature(), 
                                                      particle2->getDipAngle(), 
                                                      particle2->getPhase(), 
                                                      particle2->getOrigin(),
@@ -120,12 +120,30 @@ StUPCV0::StUPCV0(StUPCTrack const * const particle1, StUPCTrack const * const pa
   
   // -- calculate decay vertex (secondary or tertiary) 
   mDecayVertex = (p1AtDcaToP2 + p2AtDcaToP1) * 0.5 ;
-  mDCABeamLine = abs(mProdPlane*mDecayVertex);
 
-  float t = mDecayVertex.Cross(beamVector).Mag()/mProdPlane_work.Mag();
-  mProdVertexHypo = mDecayVertex - t*mLorentzVector.Vect();
-  mProdVertexHypo.SetX(beamLine[0]+beamLine[2]* mProdVertexHypo.Z());
-  mProdVertexHypo.SetY(beamLine[1]+beamLine[3]* mProdVertexHypo.Z());
+  //old way by LA
+  //mDCABeamLine = abs(mProdPlane*mDecayVertex);  
+
+  //New by SB
+  TVector3 const beamOrigin(beamLine[0], beamLine[1], 0.);
+  TVector3 const relDecayVertex = mDecayVertex - beamOrigin;
+  mDCABeamLine = std::abs(mProdPlane.Dot(relDecayVertex));
+
+  //old way by LA
+  //float t = mDecayVertex.Cross(beamVector).Mag()/mProdPlane_work.Mag();
+  //mProdVertexHypo = mDecayVertex - t*mLorentzVector.Vect();
+  //mProdVertexHypo.SetX(beamLine[0]+beamLine[2]* mProdVertexHypo.Z());
+  //mProdVertexHypo.SetY(beamLine[1]+beamLine[3]* mProdVertexHypo.Z());
+ 
+  // New by SB
+  // Option A: Minimal sign fix  
+  float const t = (beamVector.Cross(relDecayVertex)).Dot(mProdPlane_work) / mProdPlane_work.Mag2(); //SB's definition of t
+  mProdVertexHypo = mDecayVertex - t * mLorentzVector.Vect();
+  // Option B: Exact closest point directly on the 3D tilted beamline (no SetX/SetY approximation)
+  //float const lambda = (relDecayVertex.Cross(mLorentzVector.Vect())).Dot(mProdPlane_work) / mProdPlane_work.Mag2();
+  //mProdVertexHypo = beamOrigin + lambda * beamVector;
+  mProdVertexHypo.SetX(beamLine[0] + beamLine[2] * mProdVertexHypo.Z());
+  mProdVertexHypo.SetY(beamLine[1] + beamLine[3] * mProdVertexHypo.Z());
 
   // -- calculate pointing angle and decay length with respect to primary vertex 
   //    if decay vertex is a tertiary vertex
