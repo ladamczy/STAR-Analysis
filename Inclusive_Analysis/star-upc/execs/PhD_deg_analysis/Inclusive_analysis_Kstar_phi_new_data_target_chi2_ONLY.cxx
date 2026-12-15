@@ -283,6 +283,22 @@ int main(int argc, char** argv){
     outsideprocessing.AddHistogram(TH1D("MKKChi2OnlyEventsWithoutConflictingTracksLowestChi2", "K^{+}K^{-} pair, only events without conflicting tracks and lowest #chi^{2};m_{K^{+}K^{-}} [GeV/c^{2}];Number of pairs", 50, 0.99, 1.05));
     outsideprocessing.AddHistogram(TH1D("MpipiChi2OnlyEventsWithoutConflictingTracksLowestChi2", "#pi^{+}#pi^{-} pair, only events without conflicting tracks and lowest #chi^{2};m_{#pi^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 600, 0.2, 1.4));
     outsideprocessing.AddHistogram(TH1D("MppChi2OnlyEventsWithoutConflictingTracksLowestChi2", "p^{+}p^{-} pair, only events without conflicting tracks and lowest #chi^{2};m_{p^{+}p^{-}} [GeV/c^{2}];Number of pairs", 500, 1.5, 3.5));
+    //mass histograms (signal, cut out by cuts specific to the type of particle)
+    outsideprocessing.AddHistogram(TH1D("MKpiChi2SpecificCutRejected", "m_{K^{+}#pi^{-}} after rejecting by species-specific cuts;m_{K^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 200, 0.5, 2.0));
+    outsideprocessing.AddHistogram(TH1D("MpiKChi2SpecificCutRejected", "m_{K^{-}#pi^{+}} after rejecting by species-specific cuts;m_{K^{-}#pi^{+}} [GeV/c^{2}];Number of pairs", 200, 0.5, 2.0));
+    outsideprocessing.AddHistogram(TH1D("MppiChi2SpecificCutRejected", "m_{p^{+}#pi^{-}} after rejecting by species-specific cuts;m_{p^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 500, 1.0, 2.5));
+    outsideprocessing.AddHistogram(TH1D("MpipChi2SpecificCutRejected", "m_{p^{-}#pi^{+}} after rejecting by species-specific cuts;m_{p^{-}#pi^{+}} [GeV/c^{2}];Number of pairs", 500, 1.0, 2.5));
+    outsideprocessing.AddHistogram(TH1D("MKKChi2SpecificCutRejected", "m_{K^{+}K^{-}} after rejecting by species-specific cuts;m_{K^{+}K^{-}} [GeV/c^{2}];Number of pairs", 50, 0.99, 1.05));
+    outsideprocessing.AddHistogram(TH1D("MpipiChi2SpecificCutRejected", "m_{#pi^{+}#pi^{-}} after rejecting by species-specific cuts;m_{#pi^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 600, 0.2, 1.4));
+    outsideprocessing.AddHistogram(TH1D("MppChi2SpecificCutRejected", "m_{p^{+}p^{-}} after rejecting by species-specific cuts;m_{p^{+}p^{-}} [GeV/c^{2}];Number of pairs", 500, 1.5, 3.5));
+    //mass histograms (signal unweighted, cut out by cuts specific to the type of particle)
+    outsideprocessing.AddHistogram(TH1D("MKpiChi2SpecificCutRejectedUnweighted", "m_{K^{+}#pi^{-}} (unweighted) after rejecting by species-specific cuts;m_{K^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 200, 0.5, 2.0));
+    outsideprocessing.AddHistogram(TH1D("MpiKChi2SpecificCutRejectedUnweighted", "m_{K^{-}#pi^{+}} (unweighted) after rejecting by species-specific cuts;m_{K^{-}#pi^{+}} [GeV/c^{2}];Number of pairs", 200, 0.5, 2.0));
+    outsideprocessing.AddHistogram(TH1D("MppiChi2SpecificCutRejectedUnweighted", "m_{p^{+}#pi^{-}} (unweighted) after rejecting by species-specific cuts;m_{p^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 500, 1.0, 2.5));
+    outsideprocessing.AddHistogram(TH1D("MpipChi2SpecificCutRejectedUnweighted", "m_{p^{-}#pi^{+}} (unweighted) after rejecting by species-specific cuts;m_{p^{-}#pi^{+}} [GeV/c^{2}];Number of pairs", 500, 1.0, 2.5));
+    outsideprocessing.AddHistogram(TH1D("MKKChi2SpecificCutRejectedUnweighted", "m_{K^{+}K^{-}} (unweighted) after rejecting by species-specific cuts;m_{K^{+}K^{-}} [GeV/c^{2}];Number of pairs", 50, 0.99, 1.05));
+    outsideprocessing.AddHistogram(TH1D("MpipiChi2SpecificCutRejectedUnweighted", "m_{#pi^{+}#pi^{-}} (unweighted) after rejecting by species-specific cuts;m_{#pi^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 600, 0.2, 1.4));
+    outsideprocessing.AddHistogram(TH1D("MppChi2SpecificCutRejectedUnweighted", "m_{p^{+}p^{-}} (unweighted) after rejecting by species-specific cuts;m_{p^{+}p^{-}} [GeV/c^{2}];Number of pairs", 500, 1.5, 3.5));
     //adding mass histograms grouped by category (signal)
     getCategoryHistograms(outsideprocessing, pairTab);
 
@@ -396,6 +412,14 @@ int main(int argc, char** argv){
     outsideprocessing.AddHistogram(TH1D("WeightsHighK700piK", "Weights for K^{-}#pi^{+} pair with m_{K^{-}#pi^{+}} #in [0.7775, 0.8600] GeV/c^{2};weight;Number of events", 1000, 1, 101));
     outsideprocessing.AddHistogram(TH1D("OtherChi2Kpi", "#chi^{2} hypotheses for K^{+}#pi^{-} pairs;;pairs", 1, 0, 1));
     outsideprocessing.AddHistogram(TH1D("OtherChi2piK", "#chi^{2} hypotheses for K^{-}#pi^{+} pairs;;pairs", 1, 0, 1));
+    //efficiency histograms (signal, cut out by cuts specific to the type of particle)
+    outsideprocessing.AddHistogram(TH1D("Kpi_SpecificCutRejectedEfficiency", "K^{+}#pi^{-} pair weight after rejecting by species-specific cuts;#varepsilon;Number of pairs", 1000, 0., 1.));
+    outsideprocessing.AddHistogram(TH1D("piK_SpecificCutRejectedEfficiency", "K^{-}#pi^{+} pair weight after rejecting by species-specific cuts;#varepsilon;Number of pairs", 1000, 0., 1.));
+    outsideprocessing.AddHistogram(TH1D("ppi_SpecificCutRejectedEfficiency", "p^{+}#pi^{-} pair weight after rejecting by species-specific cuts;#varepsilon;Number of pairs", 1000, 0., 1.));
+    outsideprocessing.AddHistogram(TH1D("pip_SpecificCutRejectedEfficiency", "p^{-}#pi^{+} pair weight after rejecting by species-specific cuts;#varepsilon;Number of pairs", 1000, 0., 1.));
+    outsideprocessing.AddHistogram(TH1D("KK_SpecificCutRejectedEfficiency", "K^{+}K^{-} pair weight after rejecting by species-specific cuts;#varepsilon;Number of pairs", 1000, 0., 1.));
+    outsideprocessing.AddHistogram(TH1D("pipi_SpecificCutRejectedEfficiency", "#pi^{+}#pi^{-} pair weight after rejecting by species-specific cuts;#varepsilon;Number of pairs", 1000, 0., 1.));
+    outsideprocessing.AddHistogram(TH1D("pp_SpecificCutRejectedEfficiency", "p^{+}p^{-} pair weight after rejecting by species-specific cuts;#varepsilon;Number of pairs", 1000, 0., 1.));
     //histograms for eventual cutting of mixed events
     outsideprocessing.AddHistogram(TH1D("PrimaryVertexPositionDifferenceX", ";#Delta x [cm];Number of event pairs", 160, -0.8, 0.8));
     outsideprocessing.AddHistogram(TH1D("PrimaryVertexPositionDifferenceY", ";#Delta y [cm];Number of event pairs", 160, -0.8, 0.8));
@@ -680,11 +704,6 @@ int main(int argc, char** argv){
                             std::pair<PARTICLES, PARTICLES> pairPID = pairTabPID[pair_number];
                             std::string temp_pair = pairTab[pair_number];
 
-                            //testing custom particle limits (in particular (not yet, TODO) Kaon_pT>0.25)
-                            if(!limitsForParticles(pairTabWithUnderscores[pair_number], vector_Track_positive[i], vector_Track_negative[j])){
-                                continue;
-                            }
-
                             //calculating physics (general)
                             vector_Track_positive[i]->getLorentzVector(positive_track, particleMass[pairPID.first]);
                             vector_Track_negative[j]->getLorentzVector(negative_track, particleMass[pairPID.second]);
@@ -693,6 +712,14 @@ int main(int argc, char** argv){
                             pT = (positive_track+negative_track).Pt();
                             efficiency = efficiency_coefficient(0, pairTabWithUnderscores[pair_number], vector_Track_positive[i], vector_Track_negative[j], PV_position.Z(), PV_position.Z());
                             efficiency_testing(efficiency, 0, pairTabWithUnderscores[pair_number], vector_Track_positive[i], vector_Track_negative[j], PV_position.Z(), PV_position.Z(), "Signal", true);
+                            //testing custom particle limits (in particular (not yet, TODO) Kaon_pT>0.25)
+                            if(!limitsForParticles(pairTabWithUnderscores[pair_number], vector_Track_positive[i], vector_Track_negative[j])){
+                                insideprocessing.Fill(("M"+temp_pair+"Chi2SpecificCutRejected").c_str(), mass, 1./efficiency);
+                                insideprocessing.Fill(("M"+temp_pair+"Chi2SpecificCutRejectedUnweighted").c_str(), mass);
+                                insideprocessing.Fill((temp_pair+"_SpecificCutRejectedEfficiency").c_str(), efficiency);
+                                continue;
+                            }
+                            //filling histograms
                             insideprocessing.Fill(("M"+temp_pair+"Chi2").c_str(), mass, 1./efficiency);
                             insideprocessing.Fill(("M"+temp_pair+"Chi2eta").c_str(), mass, eta, 1./efficiency);
                             insideprocessing.Fill(("M"+temp_pair+"Chi2pT").c_str(), mass, pT, 1./efficiency);
