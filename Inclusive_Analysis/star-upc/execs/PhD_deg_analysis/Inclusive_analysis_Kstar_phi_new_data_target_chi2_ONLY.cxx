@@ -406,6 +406,7 @@ int main(int argc, char** argv){
     outsideprocessing.AddHistogram(TH1D("XiWTotal", ";#xi_{W};Number of events", 400, -0.05, 0.35));
     outsideprocessing.AddHistogram(TH1D("XiETotal", ";#xi_{E};Number of events", 400, -0.05, 0.35));
     outsideprocessing.AddHistogram(TH2D("XiBothTotal", ";#xi_{W};#xi_{E}", 400, -0.05, 0.35, 400, -0.05, 0.35));
+    outsideprocessing.AddHistogram(TH1D("PastEvents", "Number of past events used in mixed-event background;# of past events;# of event pairings", total_events_in_queue+1, 0., total_events_in_queue+1));
     outsideprocessing.AddHistogram(TH1D("WeightsLowK700Kpi", "Weights for K^{+}#pi^{-} pair with m_{K^{+}#pi^{-}} #in [0.7025, 0.7775] GeV/c^{2};weight;Number of events", 1000, 1, 101));
     outsideprocessing.AddHistogram(TH1D("WeightsHighK700Kpi", "Weights for K^{+}#pi^{-} pair with m_{K^{+}#pi^{-}} #in [0.7775, 0.8600] GeV/c^{2};weight;Number of events", 1000, 1, 101));
     outsideprocessing.AddHistogram(TH1D("WeightsLowK700piK", "Weights for K^{-}#pi^{+} pair with m_{K^{-}#pi^{+}} #in [0.7025, 0.7775] GeV/c^{2};weight;Number of events", 1000, 1, 101));
@@ -1247,6 +1248,8 @@ int main(int argc, char** argv){
                 queue_of_previous_Xi_W.emplace_back(tempRPpointer->getTrack(1)->xi(beamMomentum));
                 queue_of_previous_Xi_E.emplace_back(tempRPpointer->getTrack(0)->xi(beamMomentum));
             }
+            //writing down the number of past events used (removing 1 because there is always the "present" one in the queue)
+            insideprocessing.Fill("PastEvents", queue_of_previous_PV_positions.size()-1);
 
             //################################################################################
             //matching this event (on the back, "last" one, n-1) with previous ones (0 to n-2)
