@@ -412,6 +412,12 @@ int main(int argc, char** argv){
     outsideprocessing.AddHistogram(TH1D("WeightsHighK700piK", "Weights for K^{-}#pi^{+} pair with m_{K^{-}#pi^{+}} #in [0.7775, 0.8600] GeV/c^{2};weight;Number of events", 1000, 1, 101));
     outsideprocessing.AddHistogram(TH1D("OtherChi2Kpi", "#chi^{2} hypotheses for K^{+}#pi^{-} pairs;;pairs", 1, 0, 1));
     outsideprocessing.AddHistogram(TH1D("OtherChi2piK", "#chi^{2} hypotheses for K^{-}#pi^{+} pairs;;pairs", 1, 0, 1));
+    outsideprocessing.AddHistogram(TH2D("ArmenterosPodolanski_Kpi", "Armenteros–Podolanski plot for K^{+}#pi^{-} pairs;Longitudinal momentum asymmetry;product p_{T} with relation to mother momenta [GeV/c]", 200, -1., 1, 100, 0., 1.));
+    outsideprocessing.AddHistogram(TH2D("ArmenterosPodolanski_piK", "Armenteros–Podolanski plot for K^{-}#pi^{+} pairs;Longitudinal momentum asymmetry;product p_{T} with relation to mother momenta [GeV/c]", 200, -1., 1, 100, 0., 1.));
+    outsideprocessing.AddHistogram(TH2D("ArmenterosPodolanski_total", "Armenteros–Podolanski plot for K^{#pm}#pi^{#mp} pairs;Longitudinal momentum asymmetry;product p_{T} with relation to mother momenta [GeV/c]", 200, -1., 1, 100, 0., 1.));
+    outsideprocessing.AddHistogram(TH2D("ArmenterosPodolanski_Kpi_unweighted", "Armenteros–Podolanski plot for K^{+}#pi^{-} (unweighted) pairs;Longitudinal momentum asymmetry;product p_{T} with relation to mother momenta [GeV/c]", 200, -1., 1, 100, 0., 1.));
+    outsideprocessing.AddHistogram(TH2D("ArmenterosPodolanski_piK_unweighted", "Armenteros–Podolanski plot for K^{-}#pi^{+} (unweighted) pairs;Longitudinal momentum asymmetry;product p_{T} with relation to mother momenta [GeV/c]", 200, -1., 1, 100, 0., 1.));
+    outsideprocessing.AddHistogram(TH2D("ArmenterosPodolanski_total_unweighted", "Armenteros–Podolanski plot for K^{#pm}#pi^{#mp} (unweighted) pairs;Longitudinal momentum asymmetry;product p_{T} with relation to mother momenta [GeV/c]", 200, -1., 1, 100, 0., 1.));
     //efficiency histograms (signal, cut out by cuts specific to the type of particle)
     outsideprocessing.AddHistogram(TH1D("Kpi_SpecificCutRejectedEfficiency", "K^{+}#pi^{-} pair weight after rejecting by species-specific cuts;#varepsilon;Number of pairs", 1000, 0., 1.));
     outsideprocessing.AddHistogram(TH1D("piK_SpecificCutRejectedEfficiency", "K^{-}#pi^{+} pair weight after rejecting by species-specific cuts;#varepsilon;Number of pairs", 1000, 0., 1.));
@@ -731,6 +737,18 @@ int main(int argc, char** argv){
                             //filling smaller ranges
                             if(temp_pair=="Kpi"||temp_pair=="piK"||temp_pair=="KK"){
                                 insideprocessing.Fill(("M"+temp_pair+"Chi2Close").c_str(), mass, 1./efficiency);
+                            }
+                            //filling A-P plot
+                            if(temp_pair=="Kpi"||temp_pair=="piK"){
+                                TVector3 mother_momentum = (positive_track+negative_track).Vect();
+                                double pT_mother = positive_track.Perp(mother_momentum);
+                                double pL_positive = positive_track.Vect().Dot(mother_momentum.Unit());
+                                double pL_negative = negative_track.Vect().Dot(mother_momentum.Unit());
+                                double alpha = (pL_positive-pL_negative)/(pL_positive+pL_negative);
+                                insideprocessing.Fill(("ArmenterosPodolanski_"+temp_pair).c_str(), alpha, pT_mother, 1./efficiency);
+                                insideprocessing.Fill("ArmenterosPodolanski_total", alpha, pT_mother, 1./efficiency);
+                                insideprocessing.Fill(("ArmenterosPodolanski_"+temp_pair+"_unweighted").c_str(), alpha, pT_mother);
+                                insideprocessing.Fill("ArmenterosPodolanski_total_unweighted", alpha, pT_mother);
                             }
                             //checking raw and weighted mass distributions for pairs with small efficiency
                             if((temp_pair=="Kpi"||temp_pair=="piK")&&efficiency<0.1){
