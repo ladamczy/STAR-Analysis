@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<job fileListSyntax="paths" name="strange_generator_&filter_name;_total_chain_&number;_">
+<job fileListSyntax="paths" name="strange_generator_&filter;_total_chain_&number;_">
 <shell>singularity exec -e -B /direct -B /star -B /afs -B /gpfs -B /sdcc/lustre02 /cvmfs/star.sdcc.bnl.gov/containers/rhic_sl7.sif</shell>
 <command>
         starver pro
@@ -7,7 +7,7 @@
         set events=0
         set filenumber=0
         while( $events&lt;&events_number; )
-                root4star -q -b centralDiffractive&filter;.C\(&events_number;,&run_number;,&seed;\)
+                root4star -q -b centralDiffractive.C\(&events_number;,\"&filter;\",&run_number;,&seed;\)
                 mv results/*.root ./
                 root4star -q -b bfc_run.C\(\"results/centralDiffractive.fzd\",&run_number;\)
                 root4star -q -b addPythiaParticles.C\(\"centralDiffractive.MuDst.root\",\"centralDiffractive.root\",&run_number;\)
@@ -31,7 +31,7 @@
                 <File>file:./StRoot/</File>
                 <File>file:./.$STAR_HOST_SYS/</File>
                 <File>file:/star/u/adamwatroba/STAR-Analysis/Inclusive_Analysis/starsim/starsim_and_bfc/bfc_run.C</File>
-                <File>file:/star/u/adamwatroba/STAR-Analysis/Inclusive_Analysis/starsim/starsim_and_bfc/centralDiffractive&filter;.C</File>
+                <File>file:/star/u/adamwatroba/STAR-Analysis/Inclusive_Analysis/starsim/starsim_and_bfc/centralDiffractive.C</File>
                 <File>file:/star/u/adamwatroba/STAR-Analysis/Inclusive_Analysis/starsim/starsim_and_bfc/addPythiaParticles.C</File>
 		<File>file:/star/u/adamwatroba/STAR-Analysis/Inclusive_Analysis/starsim/starsim_and_bfc/preselectionMuDst.C</File>
         </Package>

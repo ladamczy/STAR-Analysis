@@ -34,7 +34,7 @@ fi
 output_directory="/star/u/adamwatroba/STAR-Analysis/Inclusive_Analysis/starsim/starsim_and_bfc/results"
 output_folder=$(date -Iseconds)
 extension="MuDst.root"
-filter=""
+filter="general"
 NO_RUNNING=0
 n=100
 while getopts "f:p:n:st" flag
@@ -52,23 +52,17 @@ do
     case $flag in
         #case for checking active filters
         f)  case $OPTARG in
-                "K0S")
-                    filter="K0S"
+                #particles
+                "K0S" | "Lambda0" | "Kstar" | "phi")
+                    filter=$OPTARG
                     ;;
-                "Lambda0")
-                    filter="Lambda0"
-                    ;;
-                "Kstar")
-                    filter="Kstar"
-                    ;;
-                "phi")
-                    filter="Phi"
-                    ;;
+                #set of strange particles
                 "strange")
-                    filter="Strange"
+                    filter=$OPTARG
                     ;;
+                #the rest
                 *)
-                    filter=""
+                    filter="general"
                     ;;
             esac
             ;;
@@ -98,7 +92,7 @@ echo -e "length:\t\t\t$length"
 echo -e "run_number:\t\t$run_number"
 echo -e "seed:\t\t\t$seed"
 echo -e "extension:\t\t$extension"
-if [[ -z "$filter" ]]; then
+if [[ "$filter" = "general" ]]; then
     echo -e "filter:\t\t\tgeneral production"
 elif [[ "$filter" = "strange" ]]; then
     echo -e "filter:\t\t\tstrange particles (K0S, Lambda0, K*, phi)"
@@ -163,15 +157,12 @@ echo Extension copied: >> $newfile
 echo $extension >> $newfile
 echo Filter used: >> $newfile
 #also adding filter name to the job name
-if [[ -z "$filter" ]]; then
+if [[ "$filter" = "general" ]]; then
     echo "General filter" >> $newfile
-    filter_name=general
 elif [[ "$filter" = "strange" ]]; then
     echo "Strange particles (K0S, Lambda0, K*, phi)" >> $newfile
-    filter_name=$filter
 else
     echo $filter >> $newfile
-    filter_name=$filter
 fi
 
 
@@ -183,13 +174,13 @@ partial_events=$(($length % $n))
 if [ "$full_events" -ne "0" ]; then
     for i in $( eval echo {0..$(($full_events-1))} );
     do
-        star-submit-template -template centralDiffractive_total_chain_template.xml -entities number=$i,events_number=$n,run_number=$run_number,seed=$seed,output_directory=$output_directory/$output_folder,extension=$extension,filter=$filter,filter_name=$filter_name
+        star-submit-template -template centralDiffractive_total_chain_template.xml -entities number=$i,events_number=$n,run_number=$run_number,seed=$seed,output_directory=$output_directory/$output_folder,extension=$extension,filter=$filter
     done
 fi
 
 # doing last, not-full batch
 if [ "$partial_events" -ne "0" ]; then
-    star-submit-template -template centralDiffractive_total_chain_template.xml -entities number=$full_events,events_number=$partial_events,run_number=$run_number,seed=$seed,output_directory=$output_directory/$output_folder,extension=$extension,filter=$filter,filter_name=$filter_name
+    star-submit-template -template centralDiffractive_total_chain_template.xml -entities number=$full_events,events_number=$partial_events,run_number=$run_number,seed=$seed,output_directory=$output_directory/$output_folder,extension=$extension,filter=$filter
 fi
 
 mv strange_generator*.* ./star_scheduler_logs/
