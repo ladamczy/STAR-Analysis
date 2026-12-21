@@ -113,15 +113,17 @@ void trig(Int_t n = 1){
 // ----------------------------------------------------------------------------
 // ----------------------------------------------------------------------------
 // ----------------------------------------------------------------------------
-void Pythia8(){
+void Pythia8(std::string filter_name){
     // Create the pythia 8 event generator and add it to 
     // the primary generator
     StarPythia8* pythia8 = new StarPythia8("pythia8");
 
+    //general beam options
     pythia8->SetFrame("CMS", 510.0);
     pythia8->SetBlue("proton");
     pythia8->SetYell("proton");
 
+    //collision options
     pythia8->Set("SoftQCD:singleDiffractive = on");
     pythia8->Set("SigmaTotal:zeroAXB = off");
 
@@ -129,34 +131,76 @@ void Pythia8(){
     // pythia8->Set("PDF:PomSet = 2");
     // pythia8->Set("PDF:piSet = 2");
 
-    //setting only charged decay products
-    //K0S
-    // pythia8->Set("310:onMode=0");
-    // pythia8->Set("310:OnIfMatch=211 -211");
-    // pythia8->Set("-310:onMode=0");
-    // pythia8->Set("-310:OnIfMatch=-211 211");
-    // //Lambda0
-    // pythia8->Set("3122:onMode=0");
-    // pythia8->Set("3122:OnIfMatch=2212 -211");
-    // pythia8->Set("-3122:onMode=0");
-    // pythia8->Set("-3122:OnIfMatch=-2212 211");
-    // //K*(892)
-    // pythia8->Set("313:onMode=0");
-    // pythia8->Set("313:OnIfMatch=321 -211");
-    // pythia8->Set("-313:onMode=0");
-    // pythia8->Set("-313:OnIfMatch=-321 211");
-    // //phi
-    // pythia8->Set("333:onMode=0");
-    // pythia8->Set("333:OnIfMatch=321 -321");
-    // pythia8->Set("-333:onMode=0");
-    // pythia8->Set("-333:OnIfMatch=-321 321");
+    //production/decay options
+
+    //in Init() K0S and Lambda decays are turned off, which allows Geant to simulate them
+    //turning them on after Init() (so that it would work actually) would remove them from Geant simulation pool
+    //and they would not be present in MuDst files
+    //Turning off K*(892) and phi(1020) decays doesn't work, beacuse their simulation is not implemented in Geant
+
+    // 0 if a channel is off,
+    // 1 if on,
+    // 2 if on for a particle but off for an antiparticle,
+    // 3 if on for an antiparticle but off for a particle.
+
+    if(filter_name=="K0S"){
+        //nothing - decay of K0S is handled by Geant due to their long life length
+
+        //setting only charged decay products
+        // //K0S
+        // pythia8->Set("310:onMode=0");
+        // pythia8->Set("310:OnIfMatch=211 -211");
+        // pythia8->Set("-310:onMode=0");
+        // pythia8->Set("-310:OnIfMatch=-211 211");
+    } else if(filter_name=="Lambda0"){
+        //nothing - decay of Lambda0 is handled by Geant due to their long life length
+
+        //setting only charged decay products
+        // //Lambda0
+        // pythia8->Set("3122:onMode=0");
+        // pythia8->Set("3122:OnIfMatch=2212 -211");
+        // pythia8->Set("-3122:onMode=0");
+        // pythia8->Set("-3122:OnIfMatch=-2212 211");
+    } else if(filter_name=="Kstar"){
+        //setting only charged decay products
+        //K*(892)
+        pythia8->Set("313:onMode=0");
+        pythia8->Set("313:OnIfMatch=321 -211");
+        pythia8->Set("-313:onMode=0");
+        pythia8->Set("-313:OnIfMatch=-321 211");
+    } else if(filter_name=="phi"){
+        //setting only charged decay products
+        //phi
+        pythia8->Set("333:onMode=0");
+        pythia8->Set("333:OnIfMatch=321 -321");
+        pythia8->Set("-333:onMode=0");
+        pythia8->Set("-333:OnIfMatch=-321 321");
+    } else if(filter_name=="strange"){
+        //setting only charged decay products
+        //(not for K0S and Lambda0 - it still does not make sense to do that)
+        //K*(892)
+        pythia8->Set("313:onMode=0");
+        pythia8->Set("313:OnIfMatch=321 -211");
+        pythia8->Set("-313:onMode=0");
+        pythia8->Set("-313:OnIfMatch=-321 211");
+        //phi
+        pythia8->Set("333:onMode=0");
+        pythia8->Set("333:OnIfMatch=321 -321");
+        pythia8->Set("-333:onMode=0");
+        pythia8->Set("-333:OnIfMatch=-321 321");
+    } else if(filter_name=="general"){
+        //nothing, this is the default setting
+    } else{
+        printf("Something went wrong with filter choice\n");
+        return 1;
+    }
 
     _primary->AddGenerator(pythia8);
 }
 // ----------------------------------------------------------------------------
 // ----------------------------------------------------------------------------
 // ----------------------------------------------------------------------------
-void singleDiffractive(Int_t nevents = 10, Int_t runNumber = 18091010, Int_t rngSeed = 1234){
+void singleDiffractive(Int_t nevents = 10, std::string filter_name, Int_t runNumber = 18091010, Int_t rngSeed = 1234){
     gROOT->ProcessLine(".L bfc.C");
     {
         TString simple = "y2017a geant gstar usexgeom agml";
@@ -185,7 +229,24 @@ void singleDiffractive(Int_t nevents = 10, Int_t runNumber = 18091010, Int_t rng
     chain->AddBefore("geant", _primary);
 
     //addig filter to primary event maker
-    filter = new SingleDiffractiveGeneralHadronFilter();
+    //TODO: make those filters work, cause currently only SingleDiffractiveGeneralHadronFilter works
+    if(filter_name=="K0S"){
+        filter = new ParticleK0SFilter();
+    } else if(filter_name=="Lambda0"){
+        filter = new ParticleLambda0Filter();
+    } else if(filter_name=="Kstar"){
+        filter = new ParticleKstarFilter();
+    } else if(filter_name=="phi"){
+        filter = new ParticlePhiFilter();
+    } else if(filter_name=="strange"){
+        filter = new StrangeHadronFilter();
+    } else if(filter_name=="general"){
+        filter = new SingleDiffractiveGeneralHadronFilter();
+    } else{
+        printf("Something went wrong with filter choice\n");
+        return 1;
+    }
+    //setting its privilege
     filter->SetAttr(".Privilege", 1);
     _primary->AddFilter(filter);
     //not needed, set to 1 if you want to keep all despite filter working
@@ -197,7 +258,7 @@ void singleDiffractive(Int_t nevents = 10, Int_t runNumber = 18091010, Int_t rng
     //needed for ability to skip events
     _primary->SetAttr(".Privilege", 1);
 
-    Pythia8();
+    Pythia8(filter_name);
 
     // Setup cuts on which particles get passed to geant for
     //   simulation.  (To run generator in standalone mode,
