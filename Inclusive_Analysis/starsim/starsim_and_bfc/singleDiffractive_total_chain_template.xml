@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<job fileListSyntax="paths" name="strange_generator_&filter;_total_chain_&number;_">
+<shell>singularity exec -e -B /direct -B /star -B /afs -B /gpfs -B /sdcc/lustre02 /cvmfs/star.sdcc.bnl.gov/containers/rhic_sl7.sif</shell>
+<command>
+        starver pro
+        mkdir results
+        set events=0
+        set filenumber=0
+        while( $events&lt;&events_number; )
+                root4star -q -b singleDiffractive.C\(&events_number;,\"&filter;\",&run_number;,&seed;\)
+                mv results/*.root ./
+                root4star -q -b bfc_run.C\(\"results/singleDiffractive.fzd\",&run_number;\)
+                root4star -q -b addPythiaParticles.C\(\"singleDiffractive.MuDst.root\",\"singleDiffractive.root\",&run_number;\)
+                rm vpdana.root
+                rename .MuDst.root .save *.*
+                rename .root .delete *.*.root
+                rm *.delete
+                rename .save .MuDst.root *.*
+                root4star -q -b singleDiffractivepreselectionMuDst.C
+                @ events+=$?
+                rm singleDiffractive.MuDst.root
+                rename singleDiffractivePreselected singleDiffractivePreselected_"$filenumber"_&number; singleDiffractivePreselected.MuDst.root
+                @ filenumber++
+        end
+</command>
+<Generator>
+        <Location>/star/u/adamwatroba/STAR-Analysis/Inclusive_Analysis/starsim/starsim_and_bfc/star_scheduler_logs</Location>
+</Generator>
+<SandBox>
+        <Package>
+                <File>file:./StRoot/</File>
+                <File>file:./.$STAR_HOST_SYS/</File>
+                <File>file:/star/u/adamwatroba/STAR-Analysis/Inclusive_Analysis/starsim/starsim_and_bfc/bfc_run.C</File>
+                <File>file:/star/u/adamwatroba/STAR-Analysis/Inclusive_Analysis/starsim/starsim_and_bfc/singleDiffractive.C</File>
+                <File>file:/star/u/adamwatroba/STAR-Analysis/Inclusive_Analysis/starsim/starsim_and_bfc/addPythiaParticles.C</File>
+		<File>file:/star/u/adamwatroba/STAR-Analysis/Inclusive_Analysis/starsim/starsim_and_bfc/singleDiffractivepreselectionMuDst.C</File>
+        </Package>
+</SandBox>
+<stdout URL="file:&output_directory;/strange_generator_total_chain_&number;.out"/>
+<stderr URL="file:&output_directory;/strange_generator_total_chain_&number;.err"/>
+<output fromScratch="*.&extension;" toURL="file:&output_directory;/"/>
+</job>
