@@ -47,7 +47,6 @@ Int_t SingleDiffractiveGeneralHadronFilter::Filter(StarGenEvent* event){
 
         //scattered proton fiducial region single diffraction
         //one proton is scattered (i=3 or i=4)
-        int accepted_protons = 0;
         if((i==3||i==4)&&abs(particle->GetId())==2212&&particle->GetStatus()==1){
             double px = particle->GetPx();
             double py = particle->GetPy();
@@ -57,12 +56,9 @@ Int_t SingleDiffractiveGeneralHadronFilter::Filter(StarGenEvent* event){
             bool f1 = (0.01<xi&&xi<0.23);
             bool f2 = (0.15<t&&t<0.95);
 
-            if(f1&&f2){
-                accepted_protons++;
+            if(!(f1&&f2)){
+                return StarGenEvent::kReject;
             }
-        }
-        if(accepted_protons!=1){
-            return StarGenEvent::kReject;
         }
 
         //"stable" particle check
