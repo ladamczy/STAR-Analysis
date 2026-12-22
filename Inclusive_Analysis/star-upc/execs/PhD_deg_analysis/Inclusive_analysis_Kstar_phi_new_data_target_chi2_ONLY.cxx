@@ -6,6 +6,7 @@
 //ROOT headers
 #include <ROOT/TThreadedObject.hxx>
 #include <TTreeReader.h>
+#include <TTreeReaderArray.h>
 #include <ROOT/TTreeProcessorMT.hxx>
 #include <TRandom3.h>
 #include <TFileCollection.h>
@@ -43,6 +44,7 @@ enum BRANCH_ID{ EU, ED, WU, WD, nBranches };
 enum RP_ID{ E1U, E1D, E2U, E2D, W1U, W1D, W2U, W2D, nRomanPots };
 enum SUSPECTED_PARTICLES{ K0S, Lambda, Kstar, Phi };
 string particleNicks[EXTENDED_PARTICLES::nParticlesExtended] = { "e", "pi", "K", "p" };
+enum DATA_TYPE{ data, starsim, embedding };
 
 struct pairInfo{
     //track numbers in event (because of the way TTree works, their memory address might be duplicated)
@@ -74,6 +76,7 @@ StEfficiencyCorrector3D::ParticleType enumPIDTranslator(PARTICLES pid);
 std::string reversePair(std::string pair_with_underscore);
 std::string reversePairAndRemoveUnderscore(std::string pair_with_underscore);
 bool limitsForParticles(std::string pair_with_underscore, StUPCTrack* track1, StUPCTrack* track2);
+TParticle* getMother(StUPCEvent* inputUPCpointer, TParticle* particle1, TParticle* particle2);
 
 int main(int argc, char** argv){
 
@@ -141,6 +144,32 @@ int main(int argc, char** argv){
     }
     const string& outputFolder = argv[2];
 
+    //checking what kind of data we are reading (by checking just 1st event, and hopefully noone mixes them up)
+    //TODO: make it recognize the mix-up
+    //TODO: make it recognise DATA_TYPE::embedding, although idk on what grounds yet
+    DATA_TYPE data_type = DATA_TYPE::data;
+    StUPCEvent* evt = nullptr;
+    upcChain->SetBranchAddress("mUPCEvent", &evt);
+    upcChain->GetEntry(0);
+    if(evt&&evt->getNumberOfMCParticles()>0){
+        data_type = DATA_TYPE::starsim;
+    }
+    upcChain->ResetBranchAddresses();
+    switch(data_type){
+    default:
+    case DATA_TYPE::data:
+        printf("Detected detector data\n");
+        break;
+    case DATA_TYPE::starsim:
+        printf("Detected starsim data\n");
+        break;
+    case DATA_TYPE::embedding:
+        printf("Detected embedding data\n");
+        printf("NOT YET IMPLEMENTED!!!\n");
+        return 1;
+        break;
+    }
+
     //adding chi2 histograms
     //file with sigma values:
     ifstream sigmaFile;
@@ -156,6 +185,7 @@ int main(int argc, char** argv){
     sigmaFile.close();
 
     //pairs that are actively looked for
+    std::vector<std::string> shortenedPairTab = { "Kpi", "piK", "KK" };
     std::vector<std::string> pairTabWithUnderscores = { "K_pi", "pi_K", "p_pi", "pi_p", "K_K", "pi_pi", "p_p" };
     std::vector<std::string> pairTab;
     std::vector<std::pair<PARTICLES, PARTICLES>> pairTabPID;
@@ -239,6 +269,8 @@ int main(int argc, char** argv){
     outsideprocessing.AddHistogram(TH1D("MKKChi2", ";m_{K^{+}K^{-}} [GeV/c^{2}];Number of pairs", 50, 0.99, 1.05));
     outsideprocessing.AddHistogram(TH1D("MpipiChi2", ";m_{#pi^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 600, 0.2, 1.4));
     outsideprocessing.AddHistogram(TH1D("MppChi2", ";m_{p^{+}p^{-}} [GeV/c^{2}];Number of pairs", 500, 1.5, 3.5));
+    //adding mass histograms grouped by category (signal)
+    getCategoryHistograms(outsideprocessing, pairTab);
     //closer histograms (signal)
     outsideprocessing.AddHistogram(TH1D("MKKChi2Close", ";m_{K^{+}K^{-}} [GeV/c^{2}];Number of pairs", 50, 0.99, 1.05));
     outsideprocessing.AddHistogram(TH1D("MKpiChi2Close", ";m_{K^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 50, 0.7, 1.1));
@@ -299,8 +331,28 @@ int main(int argc, char** argv){
     outsideprocessing.AddHistogram(TH1D("MKKChi2SpecificCutRejectedUnweighted", "m_{K^{+}K^{-}} (unweighted) after rejecting by species-specific cuts;m_{K^{+}K^{-}} [GeV/c^{2}];Number of pairs", 50, 0.99, 1.05));
     outsideprocessing.AddHistogram(TH1D("MpipiChi2SpecificCutRejectedUnweighted", "m_{#pi^{+}#pi^{-}} (unweighted) after rejecting by species-specific cuts;m_{#pi^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 600, 0.2, 1.4));
     outsideprocessing.AddHistogram(TH1D("MppChi2SpecificCutRejectedUnweighted", "m_{p^{+}p^{-}} (unweighted) after rejecting by species-specific cuts;m_{p^{+}p^{-}} [GeV/c^{2}];Number of pairs", 500, 1.5, 3.5));
-    //adding mass histograms grouped by category (signal)
-    getCategoryHistograms(outsideprocessing, pairTab);
+    //mass histograms (signal) with identification of the mothers
+    outsideprocessing.AddHistogram(TH2D("MKpiMothersChi2", ";m_{K^{+}#pi^{-}} [GeV/c^{2}];Mother symbol", 200, 0.5, 2.0, 1, 0, 1));
+    outsideprocessing.AddHistogram(TH2D("MpiKMothersChi2", ";m_{K^{-}#pi^{+}} [GeV/c^{2}];Mother symbol", 200, 0.5, 2.0, 1, 0, 1));
+    outsideprocessing.AddHistogram(TH2D("MppiMothersChi2", ";m_{p^{+}#pi^{-}} [GeV/c^{2}];Mother symbol", 500, 1.0, 2.5, 1, 0, 1));
+    outsideprocessing.AddHistogram(TH2D("MpipMothersChi2", ";m_{p^{-}#pi^{+}} [GeV/c^{2}];Mother symbol", 500, 1.0, 2.5, 1, 0, 1));
+    outsideprocessing.AddHistogram(TH2D("MKKMothersChi2", ";m_{K^{+}K^{-}} [GeV/c^{2}];Mother symbol", 50, 0.99, 1.05, 1, 0, 1));
+    outsideprocessing.AddHistogram(TH2D("MpipiMothersChi2", ";m_{#pi^{+}#pi^{-}} [GeV/c^{2}];Mother symbol", 600, 0.2, 1.4, 1, 0, 1));
+    outsideprocessing.AddHistogram(TH2D("MppMothersChi2", ";m_{p^{+}p^{-}} [GeV/c^{2}];Mother symbol", 500, 1.5, 3.5, 1, 0, 1));
+    //mass histograms (identified signal)
+    outsideprocessing.AddHistogram(TH1D("MKpiChi2Identified", ";m_{K^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 200, 0.5, 2.0));
+    outsideprocessing.AddHistogram(TH1D("MpiKChi2Identified", ";m_{K^{-}#pi^{+}} [GeV/c^{2}];Number of pairs", 200, 0.5, 2.0));
+    outsideprocessing.AddHistogram(TH1D("MKKChi2Identified", ";m_{K^{+}K^{-}} [GeV/c^{2}];Number of pairs", 50, 0.99, 1.05));
+    //adding mass histograms grouped by category (identified signal)
+    getCategoryHistograms(outsideprocessing, shortenedPairTab, "Identified");
+    //deltaT (identified signal)
+    outsideprocessing.AddHistogram(TH1D("deltaT0Kpi", ";#Delta t_{K^{+}#pi^{-}} [ns];Number of pairs", 200, -10, 10));
+    outsideprocessing.AddHistogram(TH1D("deltaT0piK", ";#Delta t_{K^{-}#pi^{+}} [ns];Number of pairs", 200, -10, 10));
+    outsideprocessing.AddHistogram(TH1D("deltaT0KK", ";#Delta t_{K^{+}K^{-}} [ns];Number of pairs", 200, -10, 10));
+    //deltaT with Starsim correction (identified signal)
+    outsideprocessing.AddHistogram(TH1D("deltaT0StarsimCorrectedKpi", ";#Delta t_{K^{+}#pi^{-}} [ns];Number of pairs", 200, -10, 10));
+    outsideprocessing.AddHistogram(TH1D("deltaT0StarsimCorrectedpiK", ";#Delta t_{K^{-}#pi^{+}} [ns];Number of pairs", 200, -10, 10));
+    outsideprocessing.AddHistogram(TH1D("deltaT0StarsimCorrectedKK", ";#Delta t_{K^{+}K^{-}} [ns];Number of pairs", 200, -10, 10));
 
     //mass histograms (background, same sign)
     outsideprocessing.AddHistogram(TH1D("MKpiChi2BcgSameSign", ";m_{K^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 200, 0.5, 2.0));
@@ -376,6 +428,18 @@ int main(int argc, char** argv){
     outsideprocessing.AddHistogram(TH1D("MpiKChi2BcgMixedEventSameSignClose", ";m_{K^{-}#pi^{+}} [GeV/c^{2}];Number of pairs", 50, 0.7, 1.1));
     //adding mass histograms grouped by category (background, mixed events same sign)
     getCategoryHistograms(outsideprocessing, pairTab, "BcgMixedEventSameSign");
+
+
+    //mass histograms (simulated background)
+    outsideprocessing.AddHistogram(TH1D("MKpiChi2BcgSimulated", ";m_{K^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 200, 0.5, 2.0));
+    outsideprocessing.AddHistogram(TH1D("MpiKChi2BcgSimulated", ";m_{K^{-}#pi^{+}} [GeV/c^{2}];Number of pairs", 200, 0.5, 2.0));
+    outsideprocessing.AddHistogram(TH1D("MppiChi2BcgSimulated", ";m_{p^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 500, 1.0, 2.5));
+    outsideprocessing.AddHistogram(TH1D("MpipChi2BcgSimulated", ";m_{p^{-}#pi^{+}} [GeV/c^{2}];Number of pairs", 500, 1.0, 2.5));
+    outsideprocessing.AddHistogram(TH1D("MKKChi2BcgSimulated", ";m_{K^{+}K^{-}} [GeV/c^{2}];Number of pairs", 50, 0.99, 1.05));
+    outsideprocessing.AddHistogram(TH1D("MpipiChi2BcgSimulated", ";m_{#pi^{+}#pi^{-}} [GeV/c^{2}];Number of pairs", 600, 0.2, 1.4));
+    outsideprocessing.AddHistogram(TH1D("MppChi2BcgSimulated", ";m_{p^{+}p^{-}} [GeV/c^{2}];Number of pairs", 500, 1.5, 3.5));
+    //adding mass histograms grouped by category (background, simulated)
+    getCategoryHistograms(outsideprocessing, shortenedPairTab, "BcgSimulated");
 
 
     //other mass histograms
@@ -529,6 +593,8 @@ int main(int argc, char** argv){
         //helpful variables
         std::vector<StUPCTrack*> vector_Track_positive;
         std::vector<StUPCTrack*> vector_Track_negative;
+        std::vector<TParticle*> vector_MC_Track_positive;
+        std::vector<TParticle*> vector_MC_Track_negative;
         StUPCTrack* tempTrack;
         TLorentzVector positive_track;
         TLorentzVector negative_track;
@@ -571,6 +637,8 @@ int main(int argc, char** argv){
             //cleaning the loop
             vector_Track_positive.clear();
             vector_Track_negative.clear();
+            vector_MC_Track_positive.clear();
+            vector_MC_Track_negative.clear();
 
             //cause I want to see what's going on
             if(eventsProcessed%10000==0){
@@ -639,8 +707,10 @@ int main(int argc, char** argv){
                 //grouping properly reconstructed particles by their charge
                 if(tempTrack->getCharge()>0){
                     vector_Track_positive.push_back(tempTrack);
+                    vector_MC_Track_positive.push_back(tempUPCpointer->getMCParticle(tempTrack->getIdTruth()-1));
                 } else{
                     vector_Track_negative.push_back(tempTrack);
+                    vector_MC_Track_negative.push_back(tempUPCpointer->getMCParticle(tempTrack->getIdTruth()-1));
                 }
                 nOfGoodTracks++;
                 //filling dE/dx (with the same cuts as in MC_signal_id etc.)
@@ -657,19 +727,21 @@ int main(int argc, char** argv){
             }
 
             //filling other one-in-an-event histograms
-            double Mx = tempRPpointer->getTrack(0)->xi(beamMomentum)*tempRPpointer->getTrack(1)->xi(beamMomentum)*510.;
-            insideprocessing.Fill("MxTotal", Mx);
-            double Xi_W, Xi_E;
-            if(tempRPpointer->getTrack(0)->branch()==WU||tempRPpointer->getTrack(0)->branch()==WD){
-                Xi_W = tempRPpointer->getTrack(0)->xi(beamMomentum);
-                Xi_E = tempRPpointer->getTrack(1)->xi(beamMomentum);
-            } else{
-                Xi_W = tempRPpointer->getTrack(1)->xi(beamMomentum);
-                Xi_E = tempRPpointer->getTrack(0)->xi(beamMomentum);
+            if(data_type!=DATA_TYPE::starsim){
+                double Mx = tempRPpointer->getTrack(0)->xi(beamMomentum)*tempRPpointer->getTrack(1)->xi(beamMomentum)*510.;
+                insideprocessing.Fill("MxTotal", Mx);
+                double Xi_W, Xi_E;
+                if(tempRPpointer->getTrack(0)->branch()==WU||tempRPpointer->getTrack(0)->branch()==WD){
+                    Xi_W = tempRPpointer->getTrack(0)->xi(beamMomentum);
+                    Xi_E = tempRPpointer->getTrack(1)->xi(beamMomentum);
+                } else{
+                    Xi_W = tempRPpointer->getTrack(1)->xi(beamMomentum);
+                    Xi_E = tempRPpointer->getTrack(0)->xi(beamMomentum);
+                }
+                insideprocessing.Fill("XiWTotal", Xi_W);
+                insideprocessing.Fill("XiETotal", Xi_E);
+                insideprocessing.Fill("XiBothTotal", Xi_W, Xi_E);
             }
-            insideprocessing.Fill("XiWTotal", Xi_W);
-            insideprocessing.Fill("XiETotal", Xi_E);
-            insideprocessing.Fill("XiBothTotal", Xi_W, Xi_E);
 
             //########## SIGNAL EXTRACTION ###############
 
@@ -700,7 +772,11 @@ int main(int argc, char** argv){
                     for(size_t pos = 0; pos<nParticlesExtended; pos++){
                         for(size_t neg = 0; neg<nParticlesExtended; neg++){
                             tempPairName = particleNicks[pos]+"_"+particleNicks[neg];
-                            chi2Map[tempPairName] = getChi2(vector_Track_positive[i], vector_Track_negative[j], pos, neg, sigmaMap[tempPairName]);
+                            if(data_type==DATA_TYPE::starsim){
+                                chi2Map[tempPairName] = getChi2StarsimCorrected(vector_Track_positive[i], vector_Track_negative[j], pos, neg, sigmaMap[tempPairName]);
+                            } else{
+                                chi2Map[tempPairName] = getChi2(vector_Track_positive[i], vector_Track_negative[j], pos, neg, sigmaMap[tempPairName]);
+                            }
                         }
                     }
 
@@ -730,6 +806,51 @@ int main(int argc, char** argv){
                             insideprocessing.Fill(("M"+temp_pair+"Chi2").c_str(), mass, 1./efficiency);
                             insideprocessing.Fill(("M"+temp_pair+"Chi2eta").c_str(), mass, eta, 1./efficiency);
                             insideprocessing.Fill(("M"+temp_pair+"Chi2pT").c_str(), mass, pT, 1./efficiency);
+                            //simulation specific functions
+                            if(data_type!=DATA_TYPE::data){
+                                std::string motherName = "nonresonant";
+                                if(getMother(tempUPCpointer, vector_MC_Track_positive[i], vector_MC_Track_negative[j])!=nullptr){
+                                    motherName = std::string(getMother(tempUPCpointer, vector_MC_Track_positive[i], vector_MC_Track_negative[j])->GetName());
+                                    //filling only histograms with confirmed mothers
+                                    if(motherName=="K*0"&&temp_pair=="Kpi"){
+                                        insideprocessing.Fill("MKpiChi2Identified", mass);
+                                        insideprocessing.Fill("MKpiChi2Identifiedeta", mass, eta);
+                                        insideprocessing.Fill("MKpiChi2IdentifiedpT", mass, pT);
+                                        insideprocessing.Fill("deltaT0Kpi", DeltaT0(vector_Track_positive[i], vector_Track_negative[j], particleMass[Kaon], particleMass[Pion]));
+                                        insideprocessing.Fill("deltaT0StarsimCorrectedKpi", DeltaT0StarsimCorrected(vector_Track_positive[i], vector_Track_negative[j], particleMass[Kaon], particleMass[Pion]));
+                                    }
+                                    if(motherName=="K*0_bar"&&temp_pair=="piK"){
+                                        insideprocessing.Fill("MpiKChi2Identified", mass);
+                                        insideprocessing.Fill("MpiKChi2Identifiedeta", mass, eta);
+                                        insideprocessing.Fill("MpiKChi2IdentifiedpT", mass, pT);
+                                        insideprocessing.Fill("deltaT0piK", DeltaT0(vector_Track_positive[i], vector_Track_negative[j], particleMass[Pion], particleMass[Kaon]));
+                                        insideprocessing.Fill("deltaT0StarsimCorrectedpiK", DeltaT0StarsimCorrected(vector_Track_positive[i], vector_Track_negative[j], particleMass[Pion], particleMass[Kaon]));
+                                    }
+                                    if(motherName=="phi"&&temp_pair=="KK"){
+                                        insideprocessing.Fill("MKKChi2Identified", mass);
+                                        insideprocessing.Fill("MKKChi2Identifiedeta", mass, eta);
+                                        insideprocessing.Fill("MKKChi2IdentifiedpT", mass, pT);
+                                        insideprocessing.Fill("deltaT0KK", DeltaT0(vector_Track_positive[i], vector_Track_negative[j], particleMass[Kaon], particleMass[Kaon]));
+                                        insideprocessing.Fill("deltaT0StarsimCorrectedKK", DeltaT0StarsimCorrected(vector_Track_positive[i], vector_Track_negative[j], particleMass[Kaon], particleMass[Kaon]));
+                                    }
+                                }
+                                if(motherName!="K*0"&&temp_pair=="Kpi"){
+                                    insideprocessing.Fill("MKpiChi2BcgSimulated", mass);
+                                    insideprocessing.Fill("MKpiChi2BcgSimulatedeta", mass, eta);
+                                    insideprocessing.Fill("MKpiChi2BcgSimulatedpT", mass, pT);
+                                }
+                                if(motherName!="K*0_bar"&&temp_pair=="piK"){
+                                    insideprocessing.Fill("MpiKChi2BcgSimulated", mass);
+                                    insideprocessing.Fill("MpiKChi2BcgSimulatedeta", mass, eta);
+                                    insideprocessing.Fill("MpiKChi2BcgSimulatedpT", mass, pT);
+                                }
+                                if(motherName!="phi"&&temp_pair=="KK"){
+                                    insideprocessing.Fill("MKKChi2BcgSimulated", mass);
+                                    insideprocessing.Fill("MKKChi2BcgSimulatedeta", mass, eta);
+                                    insideprocessing.Fill("MKKChi2BcgSimulatedpT", mass, pT);
+                                }
+                                insideprocessing.Fill(("M"+temp_pair+"MothersChi2").c_str(), mass, motherName.c_str(), 1.0);
+                            }
 
                             //filling pairInfo vector to retrieve smallest chi2 pairs and check for duplicates
                             all_pairs_in_event[temp_pair].push_back(make_pairInfo(i, j, chi2Map[pairTabWithUnderscores[pair_number]], mass, efficiency, pT, eta));
@@ -1240,13 +1361,15 @@ int main(int argc, char** argv){
             }
             //noting current position of primary vertex and other values
             queue_of_previous_PV_positions.emplace_back(tempUPCpointer->getVertex(0)->getPosX(), tempUPCpointer->getVertex(0)->getPosY(), tempUPCpointer->getVertex(0)->getPosZ());
-            queue_of_previous_Mx.emplace_back(tempRPpointer->getTrack(0)->xi(beamMomentum)* tempRPpointer->getTrack(1)->xi(beamMomentum)*510.);
-            if(tempRPpointer->getTrack(0)->branch()==WU||tempRPpointer->getTrack(0)->branch()==WD){
-                queue_of_previous_Xi_W.emplace_back(tempRPpointer->getTrack(0)->xi(beamMomentum));
-                queue_of_previous_Xi_E.emplace_back(tempRPpointer->getTrack(1)->xi(beamMomentum));
-            } else{
-                queue_of_previous_Xi_W.emplace_back(tempRPpointer->getTrack(1)->xi(beamMomentum));
-                queue_of_previous_Xi_E.emplace_back(tempRPpointer->getTrack(0)->xi(beamMomentum));
+            if(data_type!=DATA_TYPE::starsim){
+                queue_of_previous_Mx.emplace_back(tempRPpointer->getTrack(0)->xi(beamMomentum)*tempRPpointer->getTrack(1)->xi(beamMomentum)*510.);
+                if(tempRPpointer->getTrack(0)->branch()==WU||tempRPpointer->getTrack(0)->branch()==WD){
+                    queue_of_previous_Xi_W.emplace_back(tempRPpointer->getTrack(0)->xi(beamMomentum));
+                    queue_of_previous_Xi_E.emplace_back(tempRPpointer->getTrack(1)->xi(beamMomentum));
+                } else{
+                    queue_of_previous_Xi_W.emplace_back(tempRPpointer->getTrack(1)->xi(beamMomentum));
+                    queue_of_previous_Xi_E.emplace_back(tempRPpointer->getTrack(0)->xi(beamMomentum));
+                }
             }
             //writing down the number of past events used (removing 1 because there is always the "present" one in the queue)
             insideprocessing.Fill("PastEvents", queue_of_previous_PV_positions.size()-1);
@@ -1267,14 +1390,16 @@ int main(int argc, char** argv){
                     continue;
                 }
                 //check difference in Mx and xi
-                double Mx_difference = queue_of_previous_Mx.back()-queue_of_previous_Mx[evt];
-                insideprocessing.Fill("MxDifference", Mx_difference);
-                insideprocessing.Fill("MxDifferenceClose", Mx_difference);
-                double Xi_W_difference = queue_of_previous_Xi_W.back()-queue_of_previous_Xi_W[evt];
-                double Xi_E_difference = queue_of_previous_Xi_E.back()-queue_of_previous_Xi_E[evt];
-                insideprocessing.Fill("XiWDifference", Xi_W_difference);
-                insideprocessing.Fill("XiEDifference", Xi_E_difference);
-                insideprocessing.Fill("XiBothDifference", Xi_W_difference, Xi_E_difference);
+                if(data_type!=DATA_TYPE::starsim){
+                    double Mx_difference = queue_of_previous_Mx.back()-queue_of_previous_Mx[evt];
+                    insideprocessing.Fill("MxDifference", Mx_difference);
+                    insideprocessing.Fill("MxDifferenceClose", Mx_difference);
+                    double Xi_W_difference = queue_of_previous_Xi_W.back()-queue_of_previous_Xi_W[evt];
+                    double Xi_E_difference = queue_of_previous_Xi_E.back()-queue_of_previous_Xi_E[evt];
+                    insideprocessing.Fill("XiWDifference", Xi_W_difference);
+                    insideprocessing.Fill("XiEDifference", Xi_E_difference);
+                    insideprocessing.Fill("XiBothDifference", Xi_W_difference, Xi_E_difference);
+                }
                 //if the difference is bigger than 1 GeV (arbitrarily chosen), we skip this event
                 //currently commented because it did not seem to have much impact, and made comparison to MC difficult
                 // if(fabs(Mx_difference)>1.){
@@ -1474,7 +1599,9 @@ int main(int argc, char** argv){
     // - setting SetCanExtend(false) before
     outsideprocessing.GetPointerAfterMerge<TH1D>("OtherChi2Kpi")->LabelsDeflate();
     outsideprocessing.GetPointerAfterMerge<TH1D>("OtherChi2piK")->LabelsDeflate();
-
+    for(auto&& temp_pair:pairTab){
+        outsideprocessing.GetPointerAfterMerge<TH2D>(("M"+temp_pair+"MothersChi2").c_str())->LabelsDeflate("Y");
+    }
 
     //setting up a tree & output file
     string path = string(argv[0]);
@@ -1751,4 +1878,22 @@ bool limitsForParticles(std::string pair_with_underscore, StUPCTrack* track1, St
     };
 
     return single_particle_limits(track1, IDs.first)&&single_particle_limits(track2, IDs.second);
+}
+
+TParticle* getMother(StUPCEvent* inputUPCpointer, TParticle* particle1, TParticle* particle2){
+    int particle1ProductionVertex = particle1->GetFirstMother();
+    int particle2ProductionVertex = particle2->GetFirstMother();
+    if(particle1ProductionVertex!=particle2ProductionVertex){
+        return nullptr;
+    }
+    //loop through all MC particles in search of main particle daughters
+    for(size_t MC_mother = 0; MC_mother<inputUPCpointer->getNumberOfMCParticles(); MC_mother++){
+        //mother and daughter here refer to vertex numbers!!!
+        int motherDecayVertex = inputUPCpointer->getMCParticle(MC_mother)->GetFirstDaughter();
+        //if we found a daughter (a particle whose production vertex is its mothers' decay vertex) we save its MC container number
+        if(motherDecayVertex==particle1ProductionVertex){
+            return inputUPCpointer->getMCParticle(MC_mother);
+        }
+    }
+    return nullptr;
 }
