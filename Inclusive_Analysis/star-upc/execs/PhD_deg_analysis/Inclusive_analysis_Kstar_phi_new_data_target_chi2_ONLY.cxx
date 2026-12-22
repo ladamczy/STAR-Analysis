@@ -491,6 +491,13 @@ int main(int argc, char** argv){
     outsideprocessing.AddHistogram(TH1D("KK_SpecificCutRejectedEfficiency", "K^{+}K^{-} pair weight after rejecting by species-specific cuts;#varepsilon;Number of pairs", 1000, 0., 1.));
     outsideprocessing.AddHistogram(TH1D("pipi_SpecificCutRejectedEfficiency", "#pi^{+}#pi^{-} pair weight after rejecting by species-specific cuts;#varepsilon;Number of pairs", 1000, 0., 1.));
     outsideprocessing.AddHistogram(TH1D("pp_SpecificCutRejectedEfficiency", "p^{+}p^{-} pair weight after rejecting by species-specific cuts;#varepsilon;Number of pairs", 1000, 0., 1.));
+    //K*(892)/bar & phi(1020) detection efficiency histograms
+    outsideprocessing.AddHistogram(TH2D("Kpi_eta_pT_detected", ";#eta;p_{T} [GeV/c]", 150, -1.5, 1.5, 300, 0., 3.0));
+    outsideprocessing.AddHistogram(TH2D("Kpi_eta_pT_total", ";#eta;p_{T} [GeV/c]", 150, -1.5, 1.5, 300, 0., 3.0));
+    outsideprocessing.AddHistogram(TH2D("piK_eta_pT_detected", ";#eta;p_{T} [GeV/c]", 150, -1.5, 1.5, 300, 0., 3.0));
+    outsideprocessing.AddHistogram(TH2D("piK_eta_pT_total", ";#eta;p_{T} [GeV/c]", 150, -1.5, 1.5, 300, 0., 3.0));
+    outsideprocessing.AddHistogram(TH2D("KK_eta_pT_detected", ";#eta;p_{T} [GeV/c]", 150, -1.5, 1.5, 300, 0., 3.0));
+    outsideprocessing.AddHistogram(TH2D("KK_eta_pT_total", ";#eta;p_{T} [GeV/c]", 150, -1.5, 1.5, 300, 0., 3.0));
     //K*(892)/bar & phi(1020) data-MC mass difference
     outsideprocessing.AddHistogram(TH1D("KpiDataMcMassDifference", "#Delta m_{K^{*}(892)}(data-MC);#Delta m [GeV/c^{2}];Number of particles", 200, -0.1, 0.1));
     outsideprocessing.AddHistogram(TH1D("piKDataMcMassDifference", "#Delta m_{K^{*}(892)}(data-MC);#Delta m [GeV/c^{2}];Number of particles", 200, -0.1, 0.1));
@@ -747,6 +754,19 @@ int main(int argc, char** argv){
                 insideprocessing.Fill("XiBothTotal", Xi_W, Xi_E);
             }
 
+            //looping through the MC particles to fish out the K*(892) and phi(1020)
+            if(data_type!=DATA_TYPE::data){
+                for(size_t MC_particle = 0; MC_particle<tempUPCpointer->getNumberOfMCParticles(); MC_particle++){
+                    TParticle* temp_MC = tempUPCpointer->getMCParticle(MC_particle);
+                    if(temp_MC->GetName()=="K*0")
+                        insideprocessing.Fill("Kpi_eta_pT_total", temp_MC->Eta(), temp_MC->Pt());
+                    if(temp_MC->GetName()=="K*0_bar")
+                        insideprocessing.Fill("piK_eta_pT_total", temp_MC->Eta(), temp_MC->Pt());
+                    if(temp_MC->GetName()=="phi")
+                        insideprocessing.Fill("KK_eta_pT_total", temp_MC->Eta(), temp_MC->Pt());
+                }
+            }
+
             //########## SIGNAL EXTRACTION ###############
 
             //clearing vector of track pairs and resetting info about duplicates
@@ -824,6 +844,7 @@ int main(int argc, char** argv){
                                         insideprocessing.Fill("deltaT0StarsimCorrectedKpi", DeltaT0StarsimCorrected(vector_Track_positive[i], vector_Track_negative[j], particleMass[Kaon], particleMass[Pion]));
                                         positive_track2.SetPxPyPzE(vector_MC_Track_positive[i]->Px(), vector_MC_Track_positive[i]->Py(), vector_MC_Track_positive[i]->Pz(), vector_MC_Track_positive[i]->Energy());
                                         negative_track2.SetPxPyPzE(vector_MC_Track_negative[i]->Px(), vector_MC_Track_negative[i]->Py(), vector_MC_Track_negative[i]->Pz(), vector_MC_Track_negative[i]->Energy());
+                                        insideprocessing.Fill("Kpi_eta_pT_detected", (positive_track2+negative_track2).Eta(), (positive_track2+negative_track2).Pt());
                                         insideprocessing.Fill("KpiDataMcMassDifference", mass-(positive_track2+negative_track2).M());
                                     }
                                     if(motherName=="K*0_bar"&&temp_pair=="piK"){
@@ -834,6 +855,7 @@ int main(int argc, char** argv){
                                         insideprocessing.Fill("deltaT0StarsimCorrectedpiK", DeltaT0StarsimCorrected(vector_Track_positive[i], vector_Track_negative[j], particleMass[Pion], particleMass[Kaon]));
                                         positive_track2.SetPxPyPzE(vector_MC_Track_positive[i]->Px(), vector_MC_Track_positive[i]->Py(), vector_MC_Track_positive[i]->Pz(), vector_MC_Track_positive[i]->Energy());
                                         negative_track2.SetPxPyPzE(vector_MC_Track_negative[i]->Px(), vector_MC_Track_negative[i]->Py(), vector_MC_Track_negative[i]->Pz(), vector_MC_Track_negative[i]->Energy());
+                                        insideprocessing.Fill("piK_eta_pT_detected", (positive_track2+negative_track2).Eta(), (positive_track2+negative_track2).Pt());
                                         insideprocessing.Fill("piKDataMcMassDifference", mass-(positive_track2+negative_track2).M());
                                     }
                                     if(motherName=="phi"&&temp_pair=="KK"){
@@ -844,6 +866,7 @@ int main(int argc, char** argv){
                                         insideprocessing.Fill("deltaT0StarsimCorrectedKK", DeltaT0StarsimCorrected(vector_Track_positive[i], vector_Track_negative[j], particleMass[Kaon], particleMass[Kaon]));
                                         positive_track2.SetPxPyPzE(vector_MC_Track_positive[i]->Px(), vector_MC_Track_positive[i]->Py(), vector_MC_Track_positive[i]->Pz(), vector_MC_Track_positive[i]->Energy());
                                         negative_track2.SetPxPyPzE(vector_MC_Track_negative[i]->Px(), vector_MC_Track_negative[i]->Py(), vector_MC_Track_negative[i]->Pz(), vector_MC_Track_negative[i]->Energy());
+                                        insideprocessing.Fill("KK_eta_pT_detected", (positive_track2+negative_track2).Eta(), (positive_track2+negative_track2).Pt());
                                         insideprocessing.Fill("KKDataMcMassDifference", mass-(positive_track2+negative_track2).M());
                                     }
                                 }
@@ -1646,7 +1669,18 @@ int main(int argc, char** argv){
     PionPairInpiKTest->Add(MpiKChi2YesPions);
     PionPairInKpiTest->Write();
     PionPairInpiKTest->Write();
-    
+
+    //saving custom TEfficiency objects
+    TEfficiency Kpi_eta_pT_efficiency(*outsideprocessing.GetPointerAfterMerge<TH2D>("Kpi_eta_pT_detected").get(), *outsideprocessing.GetPointerAfterMerge<TH2D>("Kpi_eta_pT_total").get());
+    TEfficiency piK_eta_pT_efficiency(*outsideprocessing.GetPointerAfterMerge<TH2D>("piK_eta_pT_detected").get(), *outsideprocessing.GetPointerAfterMerge<TH2D>("piK_eta_pT_total").get());
+    TEfficiency KK_eta_pT_efficiency(*outsideprocessing.GetPointerAfterMerge<TH2D>("KK_eta_pT_detected").get(), *outsideprocessing.GetPointerAfterMerge<TH2D>("KK_eta_pT_total").get());
+    Kpi_eta_pT_efficiency.SetTitle("K^{*0}(892) geometrical efficiency");
+    piK_eta_pT_efficiency.SetTitle("#bar{K}^{*0}(892) geometrical efficiency");
+    KK_eta_pT_efficiency.SetTitle("#varphi(1020) geometrical efficiency");
+    Kpi_eta_pT_efficiency.Write();
+    piK_eta_pT_efficiency.Write();
+    KK_eta_pT_efficiency.Write();
+
     outputFileHist->Close();
 
     return 0;
