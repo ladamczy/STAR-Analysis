@@ -491,6 +491,10 @@ int main(int argc, char** argv){
     outsideprocessing.AddHistogram(TH1D("KK_SpecificCutRejectedEfficiency", "K^{+}K^{-} pair weight after rejecting by species-specific cuts;#varepsilon;Number of pairs", 1000, 0., 1.));
     outsideprocessing.AddHistogram(TH1D("pipi_SpecificCutRejectedEfficiency", "#pi^{+}#pi^{-} pair weight after rejecting by species-specific cuts;#varepsilon;Number of pairs", 1000, 0., 1.));
     outsideprocessing.AddHistogram(TH1D("pp_SpecificCutRejectedEfficiency", "p^{+}p^{-} pair weight after rejecting by species-specific cuts;#varepsilon;Number of pairs", 1000, 0., 1.));
+    //K*(892)/bar & phi(1020) data-MC mass difference
+    outsideprocessing.AddHistogram(TH1D("KpiDataMcMassDifference", "#Delta m_{K^{*}(892)}(data-MC);#Delta m [GeV/c^{2}];Number of particles", 200, -0.1, 0.1));
+    outsideprocessing.AddHistogram(TH1D("piKDataMcMassDifference", "#Delta m_{K^{*}(892)}(data-MC);#Delta m [GeV/c^{2}];Number of particles", 200, -0.1, 0.1));
+    outsideprocessing.AddHistogram(TH1D("KKDataMcMassDifference", "#Delta m_{#varphi(1020)}(data-MC);#Delta m [GeV/c^{2}];Number of particles", 200, -0.1, 0.1));
     //histograms for eventual cutting of mixed events
     outsideprocessing.AddHistogram(TH1D("PrimaryVertexPositionDifferenceX", ";#Delta x [cm];Number of event pairs", 160, -0.8, 0.8));
     outsideprocessing.AddHistogram(TH1D("PrimaryVertexPositionDifferenceY", ";#Delta y [cm];Number of event pairs", 160, -0.8, 0.8));
@@ -818,6 +822,9 @@ int main(int argc, char** argv){
                                         insideprocessing.Fill("MKpiChi2IdentifiedpT", mass, pT);
                                         insideprocessing.Fill("deltaT0Kpi", DeltaT0(vector_Track_positive[i], vector_Track_negative[j], particleMass[Kaon], particleMass[Pion]));
                                         insideprocessing.Fill("deltaT0StarsimCorrectedKpi", DeltaT0StarsimCorrected(vector_Track_positive[i], vector_Track_negative[j], particleMass[Kaon], particleMass[Pion]));
+                                        positive_track2.SetPxPyPzE(vector_MC_Track_positive[i]->Px(), vector_MC_Track_positive[i]->Py(), vector_MC_Track_positive[i]->Pz(), vector_MC_Track_positive[i]->Energy());
+                                        negative_track2.SetPxPyPzE(vector_MC_Track_negative[i]->Px(), vector_MC_Track_negative[i]->Py(), vector_MC_Track_negative[i]->Pz(), vector_MC_Track_negative[i]->Energy());
+                                        insideprocessing.Fill("KpiDataMcMassDifference", mass-(positive_track2+negative_track2).M());
                                     }
                                     if(motherName=="K*0_bar"&&temp_pair=="piK"){
                                         insideprocessing.Fill("MpiKChi2Identified", mass);
@@ -825,6 +832,9 @@ int main(int argc, char** argv){
                                         insideprocessing.Fill("MpiKChi2IdentifiedpT", mass, pT);
                                         insideprocessing.Fill("deltaT0piK", DeltaT0(vector_Track_positive[i], vector_Track_negative[j], particleMass[Pion], particleMass[Kaon]));
                                         insideprocessing.Fill("deltaT0StarsimCorrectedpiK", DeltaT0StarsimCorrected(vector_Track_positive[i], vector_Track_negative[j], particleMass[Pion], particleMass[Kaon]));
+                                        positive_track2.SetPxPyPzE(vector_MC_Track_positive[i]->Px(), vector_MC_Track_positive[i]->Py(), vector_MC_Track_positive[i]->Pz(), vector_MC_Track_positive[i]->Energy());
+                                        negative_track2.SetPxPyPzE(vector_MC_Track_negative[i]->Px(), vector_MC_Track_negative[i]->Py(), vector_MC_Track_negative[i]->Pz(), vector_MC_Track_negative[i]->Energy());
+                                        insideprocessing.Fill("piKDataMcMassDifference", mass-(positive_track2+negative_track2).M());
                                     }
                                     if(motherName=="phi"&&temp_pair=="KK"){
                                         insideprocessing.Fill("MKKChi2Identified", mass);
@@ -832,6 +842,9 @@ int main(int argc, char** argv){
                                         insideprocessing.Fill("MKKChi2IdentifiedpT", mass, pT);
                                         insideprocessing.Fill("deltaT0KK", DeltaT0(vector_Track_positive[i], vector_Track_negative[j], particleMass[Kaon], particleMass[Kaon]));
                                         insideprocessing.Fill("deltaT0StarsimCorrectedKK", DeltaT0StarsimCorrected(vector_Track_positive[i], vector_Track_negative[j], particleMass[Kaon], particleMass[Kaon]));
+                                        positive_track2.SetPxPyPzE(vector_MC_Track_positive[i]->Px(), vector_MC_Track_positive[i]->Py(), vector_MC_Track_positive[i]->Pz(), vector_MC_Track_positive[i]->Energy());
+                                        negative_track2.SetPxPyPzE(vector_MC_Track_negative[i]->Px(), vector_MC_Track_negative[i]->Py(), vector_MC_Track_negative[i]->Pz(), vector_MC_Track_negative[i]->Energy());
+                                        insideprocessing.Fill("KKDataMcMassDifference", mass-(positive_track2+negative_track2).M());
                                     }
                                 }
                                 if(motherName!="K*0"&&temp_pair=="Kpi"){
