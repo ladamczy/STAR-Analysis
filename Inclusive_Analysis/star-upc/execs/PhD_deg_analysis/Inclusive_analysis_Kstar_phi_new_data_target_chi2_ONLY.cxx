@@ -2,6 +2,7 @@
 #include <map>
 #include <fstream>
 #include <deque>
+#include <unordered_map>
 
 //ROOT headers
 #include <ROOT/TThreadedObject.hxx>
@@ -15,6 +16,9 @@
 #include <TSystem.h>
 #include <THnSparse.h>
 #include <THStack.h>
+#include <TDatabasePDG.h>
+#include <TParticlePDG.h>
+#include <TIterator.h>
 
 // picoDst headers
 #include "StRPEvent.h"
@@ -516,6 +520,20 @@ int main(int argc, char** argv){
     outsideprocessing.PrintHistograms();
 
     //processing
+
+    //creating local copy of PDG names database to help with concurrent reads
+    std::unordered_map<int, std::string> pdgNames;
+    TDatabasePDG* pdgDB = TDatabasePDG::Instance();
+    const THashList* particleList = pdgDB->ParticleList();
+    TIter nextParticle(particleList);
+    while(TObject* obj = nextParticle()){
+        auto* particle = dynamic_cast<TParticlePDG*>(obj);
+
+        if(particle!=nullptr){
+            pdgNames[particle->PdgCode()] = particle->GetName();
+        }
+    }
+
     //defining TreeProcessor
     ROOT::TTreeProcessorMT TreeProc(*upcChain, nthreads);
 
@@ -758,11 +776,11 @@ int main(int argc, char** argv){
             if(data_type!=DATA_TYPE::data){
                 for(size_t MC_particle = 0; MC_particle<tempUPCpointer->getNumberOfMCParticles(); MC_particle++){
                     TParticle* temp_MC = tempUPCpointer->getMCParticle(MC_particle);
-                    if(temp_MC->GetName()=="K*0")
+                    if(temp_MC->GetPdgCode()==313)//K*0
                         insideprocessing.Fill("Kpi_eta_pT_total", temp_MC->Eta(), temp_MC->Pt());
-                    if(temp_MC->GetName()=="K*0_bar")
+                    if(temp_MC->GetPdgCode()==-313)//K*0_bar
                         insideprocessing.Fill("piK_eta_pT_total", temp_MC->Eta(), temp_MC->Pt());
-                    if(temp_MC->GetName()=="phi")
+                    if(temp_MC->GetPdgCode()==333)//phi
                         insideprocessing.Fill("KK_eta_pT_total", temp_MC->Eta(), temp_MC->Pt());
                 }
             }
@@ -834,7 +852,14 @@ int main(int argc, char** argv){
                             if(data_type!=DATA_TYPE::data){
                                 std::string motherName = "nonresonant";
                                 if(getMother(tempUPCpointer, vector_MC_Track_positive[i], vector_MC_Track_negative[j])!=nullptr){
-                                    motherName = std::string(getMother(tempUPCpointer, vector_MC_Track_positive[i], vector_MC_Track_negative[j])->GetName());
+                                    //getting name in a way that does not upset internal ROOT database with concurrent reads
+                                    int motherPDG = getMother(tempUPCpointer, vector_MC_Track_positive[i], vector_MC_Track_negative[j])->GetPdgCode();
+                                    auto it = pdgNames.find(motherPDG);
+                                    if(it!=pdgNames.end()){
+                                        motherName = it->second;
+                                    } else{
+                                        motherName = "PDG_"+std::to_string(motherPDG);
+                                    }
                                     //filling only histograms with confirmed mothers
                                     if(motherName=="K*0"&&temp_pair=="Kpi"){
                                         insideprocessing.Fill("MKpiChi2Identified", mass);
@@ -843,7 +868,7 @@ int main(int argc, char** argv){
                                         insideprocessing.Fill("deltaT0Kpi", DeltaT0(vector_Track_positive[i], vector_Track_negative[j], particleMass[Kaon], particleMass[Pion]));
                                         insideprocessing.Fill("deltaT0StarsimCorrectedKpi", DeltaT0StarsimCorrected(vector_Track_positive[i], vector_Track_negative[j], particleMass[Kaon], particleMass[Pion]));
                                         positive_track2.SetPxPyPzE(vector_MC_Track_positive[i]->Px(), vector_MC_Track_positive[i]->Py(), vector_MC_Track_positive[i]->Pz(), vector_MC_Track_positive[i]->Energy());
-                                        negative_track2.SetPxPyPzE(vector_MC_Track_negative[i]->Px(), vector_MC_Track_negative[i]->Py(), vector_MC_Track_negative[i]->Pz(), vector_MC_Track_negative[i]->Energy());
+                                        negative_track2.SetPxPyPzE(vector_MC_Track_negative[j]->Px(), vector_MC_Track_negative[j]->Py(), vector_MC_Track_negative[j]->Pz(), vector_MC_Track_negative[j]->Energy());
                                         insideprocessing.Fill("Kpi_eta_pT_detected", (positive_track2+negative_track2).Eta(), (positive_track2+negative_track2).Pt());
                                         insideprocessing.Fill("KpiDataMcMassDifference", mass-(positive_track2+negative_track2).M());
                                     }
@@ -854,7 +879,7 @@ int main(int argc, char** argv){
                                         insideprocessing.Fill("deltaT0piK", DeltaT0(vector_Track_positive[i], vector_Track_negative[j], particleMass[Pion], particleMass[Kaon]));
                                         insideprocessing.Fill("deltaT0StarsimCorrectedpiK", DeltaT0StarsimCorrected(vector_Track_positive[i], vector_Track_negative[j], particleMass[Pion], particleMass[Kaon]));
                                         positive_track2.SetPxPyPzE(vector_MC_Track_positive[i]->Px(), vector_MC_Track_positive[i]->Py(), vector_MC_Track_positive[i]->Pz(), vector_MC_Track_positive[i]->Energy());
-                                        negative_track2.SetPxPyPzE(vector_MC_Track_negative[i]->Px(), vector_MC_Track_negative[i]->Py(), vector_MC_Track_negative[i]->Pz(), vector_MC_Track_negative[i]->Energy());
+                                        negative_track2.SetPxPyPzE(vector_MC_Track_negative[j]->Px(), vector_MC_Track_negative[j]->Py(), vector_MC_Track_negative[j]->Pz(), vector_MC_Track_negative[j]->Energy());
                                         insideprocessing.Fill("piK_eta_pT_detected", (positive_track2+negative_track2).Eta(), (positive_track2+negative_track2).Pt());
                                         insideprocessing.Fill("piKDataMcMassDifference", mass-(positive_track2+negative_track2).M());
                                     }
@@ -865,7 +890,7 @@ int main(int argc, char** argv){
                                         insideprocessing.Fill("deltaT0KK", DeltaT0(vector_Track_positive[i], vector_Track_negative[j], particleMass[Kaon], particleMass[Kaon]));
                                         insideprocessing.Fill("deltaT0StarsimCorrectedKK", DeltaT0StarsimCorrected(vector_Track_positive[i], vector_Track_negative[j], particleMass[Kaon], particleMass[Kaon]));
                                         positive_track2.SetPxPyPzE(vector_MC_Track_positive[i]->Px(), vector_MC_Track_positive[i]->Py(), vector_MC_Track_positive[i]->Pz(), vector_MC_Track_positive[i]->Energy());
-                                        negative_track2.SetPxPyPzE(vector_MC_Track_negative[i]->Px(), vector_MC_Track_negative[i]->Py(), vector_MC_Track_negative[i]->Pz(), vector_MC_Track_negative[i]->Energy());
+                                        negative_track2.SetPxPyPzE(vector_MC_Track_negative[j]->Px(), vector_MC_Track_negative[j]->Py(), vector_MC_Track_negative[j]->Pz(), vector_MC_Track_negative[j]->Energy());
                                         insideprocessing.Fill("KK_eta_pT_detected", (positive_track2+negative_track2).Eta(), (positive_track2+negative_track2).Pt());
                                         insideprocessing.Fill("KKDataMcMassDifference", mass-(positive_track2+negative_track2).M());
                                     }
